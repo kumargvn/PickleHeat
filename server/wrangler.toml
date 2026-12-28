@@ -8,7 +8,7 @@ compatibility_flags = ["nodejs_compat"]
 
 [vars]
 PUBLIC_BASE_URL = "https://pickleheat-api.YOUR-SUBDOMAIN.workers.dev"
-WEB_APP_URL = "https://kumargvn.github.io/PickleHeat/app/"
+WEB_APP_URL = "https://thepickleheat.com/app/"
 APPLE_AUDIENCES = "com.gudivada.pickleheat"
 # Sign in with Google: the OAuth client ID from Google Cloud (same value as GOOGLE_CLIENT_ID in docs/app/config.js).
 GOOGLE_CLIENT_IDS = ""
