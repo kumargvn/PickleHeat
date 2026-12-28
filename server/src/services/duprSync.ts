@@ -38,6 +38,7 @@ export async function linkDupr(deps: Deps, userId: string, accessToken: string, 
   await db(deps).dupr.put(link);
   const user = await db(deps).users.get(userId);
   if (user && (!user.name || user.name === "Player") && profile.name) await db(deps).users.put({ ...user, name: profile.name });
+  await deps.dupr.subscribePlayer(link.duprId).catch((e) => console.warn("DUPR rating subscription failed", (e as Error).message));
   await pullHistory(deps, link).catch(() => undefined);
   await applyInvitesForUser(deps, userId);
   // Results the organizer already sent that were only waiting on this player's DUPR link can go now.
@@ -130,7 +131,8 @@ async function upload(deps: Deps, ev: PickleHeatEvent, m: Match): Promise<Match>
       if (!a || !b) throw new Error("Every player needs a connected DUPR account before this match can be submitted");
       uploaded.push(
         await deps.dupr.uploadMatch({
-          externalId: part.id,
+          // DUPR never accepts the same identifier twice, so each submission gets its own. Retries of one submission share it.
+          externalId: `${part.id}@${Date.parse(m.duprSubmittedAt ?? "") || 0}`,
           eventName: ev.name,
           playedAt: m.scheduledAt ?? deps.now().toISOString(),
           location: [ev.venue, ev.city, ev.state].filter(Boolean).join(", "),
@@ -146,6 +148,8 @@ async function upload(deps: Deps, ev: PickleHeatEvent, m: Match): Promise<Match>
   } catch (e) {
     for (const id of uploaded) await deps.dupr.deleteMatch(id).catch(() => undefined);
     saved = { ...m, duprError: (e as Error).message.slice(0, 300), duprStatus: "failed" };
+    // Some lines went up and were taken back, so their identifiers are used. The retry needs new ones.
+    if (uploaded.length) saved.duprSubmittedAt = new Date(Math.max(deps.now().getTime(), (Date.parse(m.duprSubmittedAt ?? "") || 0) + 1)).toISOString();
   }
   await db(deps).matches.put(saved);
   return saved;
@@ -171,7 +175,7 @@ export async function submitToDupr(deps: Deps, ev: PickleHeatEvent, userId: stri
   }
   const now = deps.now().toISOString();
   const out: Match[] = [];
-  for (const m of chosen) out.push(await upload(deps, ev, { ...m, duprSubmittedBy: userId, duprSubmittedAt: now }));
+  for (const m of chosen) out.push(await upload(deps, ev, { ...m, duprSubmittedBy: userId, duprSubmittedAt: m.duprStatus === "failed" && m.duprSubmittedAt ? m.duprSubmittedAt : now }));
   return { submitted: out.filter((m) => m.duprStatus === "submitted" || m.duprStatus === "not_rated").length, failed: out.filter((m) => m.duprStatus === "failed").length, matches: out };
 }
 

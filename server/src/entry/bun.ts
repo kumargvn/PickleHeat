@@ -15,6 +15,7 @@ const deps = buildDeps(
     DUPR_ENV: process.env.DUPR_ENV,
     DUPR_CLIENT_KEY: process.env.DUPR_CLIENT_KEY,
     DUPR_CLIENT_SECRET: process.env.DUPR_CLIENT_SECRET,
+    DUPR_CLUB_ID: process.env.DUPR_CLUB_ID,
     STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY,
     STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET,
     PICKLEBALL_COM_API_TOKEN: process.env.PICKLEBALL_COM_API_TOKEN,

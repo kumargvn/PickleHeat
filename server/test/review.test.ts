@@ -74,13 +74,13 @@ describe("DUPR review queue", () => {
     await call("POST", "/v1/dupr/link", new URL(s.body.url).searchParams.get("t")!, { userToken: "mock-demo", refreshToken: "refresh-demo" });
     // (Their earlier weeks' results were approved too, so those go with it.)
     expect(mock.uploads.length).toBeGreaterThan(before);
-    expect(mock.uploads.some((u) => u.externalId === matchId)).toBe(true);
+    expect(mock.uploads.some((u) => u.externalId.startsWith(`${matchId}@`))).toBe(true);
     const job = await runSyncJob(deps);
     expect(job).toMatchObject({ uploaded: 0, failed: 0 });
     const q = (await call("GET", `/v1/events/${ladderId}/dupr`, chen)).body;
     const mine = q.items.find((i: any) => i.match.id === matchId);
     expect(mine.status).toBe("submitted");
-    expect(mine.match.duprMatchId).toBe(`mock-match-${matchId}`);
+    expect(mine.match.duprMatchId).toStartWith(`mock-match-${matchId}@`);
     expect(mine.match.duprSubmittedBy).toBe("u-chen");
     expect((await call("POST", `/v1/matches/${matchId}/dupr/submit`, chen)).status).toBe(409); // already there
   });
@@ -90,7 +90,7 @@ describe("DUPR review queue", () => {
     const e = await call("POST", `/v1/matches/${matchId}/score`, chen, { games: [{ us: 11, them: 3 }, { us: 11, them: 4 }] });
     expect(e.body.match.duprStatus).toBe("ready");
     expect(e.body.match.duprMatchId).toBeNull();
-    expect(deleted).toContain(`mock-match-${matchId}`);
+    expect(deleted.some((d) => d.startsWith(`mock-match-${matchId}@`))).toBe(true);
     expect(mock.uploads.length).toBe(before); // the correction waits for review too
   });
 
@@ -105,12 +105,15 @@ describe("DUPR review queue", () => {
     expect(all.body.counts.ready).toBe(0);
     expect(all.body.counts.skipped).toBe(1);
     expect(all.body.submitted).toBe(mock.uploads.length - before);
-    expect(mock.uploads.some((u) => u.externalId === matchId && u.teamA.games[0] === 11 && u.teamA.games[1] === 11)).toBe(false);
+    expect(mock.uploads.some((u) => u.externalId.startsWith(`${matchId}@`) && u.teamA.games[0] === 11 && u.teamA.games[1] === 11)).toBe(false);
     // Naming it sends it, with the corrected score.
     const s = await call("POST", `/v1/events/${ladderId}/dupr/submit`, chen, { matchIds: [matchId] });
     expect(s.body.submitted).toBe(1);
     const up = mock.uploads[mock.uploads.length - 1];
-    expect(up.externalId).toBe(matchId);
+    expect(up.externalId).toStartWith(`${matchId}@`);
+    // Every submission of this match used its own identifier: DUPR refuses one it has seen.
+    const ids = mock.uploads.filter((u) => u.externalId.startsWith(`${matchId}@`)).map((u) => u.externalId);
+    expect(new Set(ids).size).toBe(ids.length);
     expect([up.teamA.games, up.teamB.games]).toEqual([[11, 11], [3, 4]]);
   });
 
@@ -119,7 +122,7 @@ describe("DUPR review queue", () => {
     const w = await call("DELETE", `/v1/matches/${matchId}/dupr`, chen);
     expect(w.body.match.duprStatus).toBe("skipped");
     expect(w.body.match.duprMatchId).toBeNull();
-    expect(deleted).toEqual([`mock-match-${matchId}`]);
+    expect(deleted).toEqual([expect.stringMatching(new RegExp(`^mock-match-${matchId}@\\d+$`))]);
   });
 
   test("if DUPR refuses the removal, we don't pretend it happened", async () => {
@@ -140,7 +143,7 @@ describe("DUPR review queue", () => {
     expect(d.body.match.status).toBe("scheduled");
     expect(d.body.match.games).toEqual([]);
     expect(d.body.match.duprStatus).toBeNull();
-    expect(deleted).toEqual([`mock-match-${matchId}`]);
+    expect(deleted).toEqual([expect.stringMatching(new RegExp(`^mock-match-${matchId}@\\d+$`))]);
     expect((await call("DELETE", `/v1/matches/${matchId}/score`, chen)).status).toBe(409);
     expect((await call("GET", `/v1/events/${ladderId}/dupr`, chen)).body.items.some((i: any) => i.match.id === matchId)).toBe(false);
     // A closed round's results can't be deleted (standings are final), only kept out of DUPR.

@@ -1,10 +1,11 @@
 // DUPR adapters.
 //
-// DuprHttpProvider talks to the DUPR Partner API. The SSO page and hosts come from DUPR's
-// partner docs (https://dupr.gitbook.io/dupr-raas). Exact endpoint paths and payload field
-// names are set in DUPR_PATHS below and MUST be checked against DUPR's API explorer
-// (api.uat.dupr.gg/api-explorer) once PickleHeat has partner keys. They are isolated here so
-// nothing else changes when they do.
+// DuprHttpProvider talks to two DUPR APIs:
+//  - the Partner API (mydupr.com/api): partner token, players, matches, webhooks
+//  - the user API (api.dupr.gg): who logged in, and refreshing that player's token
+// Paths and fields follow DUPR's OpenAPI specs (https://uat.mydupr.com/api/v3/api-docs and
+// https://api.uat.dupr.gg/v3/api-docs/public). They are isolated here so nothing else changes
+// when DUPR's do. `bun run dupr:check` tests the keys.
 //
 // MockDuprProvider behaves the same way with fake data. It is used until partner keys exist.
 
@@ -15,20 +16,26 @@ import { sampleMatches, samplePlayer } from "./sample";
 export type DuprEnv = "uat" | "production";
 
 const HOSTS = {
-  uat: { api: "https://api.uat.dupr.gg", sso: "https://uat.dupr.gg/login-external-app/" },
-  production: { api: "https://api.dupr.gg", sso: "https://dashboard.dupr.com/login-external-app/" },
+  uat: { partner: "https://uat.mydupr.com/api", user: "https://api.uat.dupr.gg", sso: "https://uat.dupr.gg/login-external-app/" },
+  production: { partner: "https://prod.mydupr.com/api", user: "https://api.dupr.gg", sso: "https://dashboard.dupr.com/login-external-app/" },
 } as const;
 
-/** Endpoint paths. Verify each against DUPR's API explorer during partner onboarding. */
+/** Partner API paths, except the two marked "user API". */
 export const DUPR_PATHS = {
   partnerToken: "/auth/v1.0/token",
-  refreshUserToken: "/auth/v1.0/refresh",
-  basicInfo: "/public/getBasicInfo",
-  matchHistory: (duprUserId: string) => `/player/v1.0/${encodeURIComponent(duprUserId)}/history`,
+  refreshUserToken: "/auth/v2.0/refresh", // user API
+  basicInfo: "/public/user/info", // user API
+  player: (duprId: string) => `/user/v1.0/${encodeURIComponent(duprId)}`,
+  matchSearch: "/match/history/search",
+  match: (matchId: string) => `/match/v1.0/${encodeURIComponent(matchId)}`,
   createMatch: "/match/v1.0/create",
   deleteMatch: "/match/v1.0/delete",
-  subscribe: "/subscribe/v1.0/webhook",
+  registerWebhook: "/v1.0/webhook",
+  subscribePlayers: "/user/v1.0/subscribe/webhook-event",
 };
+
+const HISTORY_DAYS = 180;
+const HISTORY_LIMIT = 25;
 
 export interface DuprConfig {
   env: DuprEnv;
@@ -40,15 +47,47 @@ export interface DuprConfig {
 
 const num = (x: unknown): number | null => (typeof x === "number" && isFinite(x) ? x : typeof x === "string" && x.trim() !== "" && isFinite(Number(x)) ? Number(x) : null);
 
+/** One DUPR match as the player saw it, or null when it can't be used for form (no score or no rating). */
+function playedMatch(h: any, duprId: string): PlayedMatch | null {
+  const teams: any[] = h.teams ?? [];
+  const mine = teams.findIndex((t) => [t.player1?.duprId, t.player2?.duprId].includes(duprId));
+  if (mine < 0 || teams.length !== 2) return null;
+  const us = teams[mine];
+  const them = teams[1 - mine];
+  const rating = (t: any): number | null => {
+    const pre = t.preMatchRatingAndImpact ?? {};
+    const kind = h.eventFormat === "SINGLES" ? "Single" : "Double";
+    const rs = [1, 2].filter((n) => t[`player${n}`]).map((n) => num(pre[`preMatch${kind}RatingPlayer${n}`])).filter((x): x is number => x != null && x > 0);
+    return rs.length ? rs.reduce((a, b) => a + b, 0) / rs.length : num(t.teamRating);
+  };
+  const teamRating = rating(us);
+  const opponentRating = rating(them);
+  if (teamRating == null || opponentRating == null) return null;
+  const games: { us: number; them: number }[] = [];
+  for (let g = 1; g <= 5; g++) {
+    const a = num(us[`game${g}`]);
+    const b = num(them[`game${g}`]);
+    // Unplayed games come back as -1.
+    if (a != null && b != null && a >= 0 && b >= 0 && a + b > 0) games.push({ us: a, them: b });
+  }
+  if (!games.length) return null;
+  return {
+    id: String(h.matchId ?? h.id),
+    playedAt: new Date(h.eventDate).toISOString(),
+    teamRating,
+    opponentRating,
+    games,
+    partnerName: [us.player1, us.player2].find((p: any) => p && p.duprId !== duprId)?.fullName,
+    opponentNames: [them.player1, them.player2].filter(Boolean).map((p: any) => String(p.fullName ?? "")),
+    eventName: h.eventName ?? h.league ?? undefined,
+  };
+}
+
 export class DuprHttpProvider implements RatingProvider {
   readonly name = "dupr";
   private partner: { token: string; until: number } | null = null;
 
   constructor(private cfg: DuprConfig, private fetchFn: typeof fetch = fetch) {}
-
-  private get api() {
-    return HOSTS[this.cfg.env].api;
-  }
 
   ssoUrl(): string {
     return HOSTS[this.cfg.env].sso + btoa(this.cfg.clientKey);
@@ -56,47 +95,64 @@ export class DuprHttpProvider implements RatingProvider {
 
   private async partnerToken(): Promise<string> {
     if (this.partner && this.partner.until > Date.now() + 60_000) return this.partner.token;
-    const res = await this.fetchFn(this.api + DUPR_PATHS.partnerToken, {
+    const res = await this.fetchFn(HOSTS[this.cfg.env].partner + DUPR_PATHS.partnerToken, {
       method: "POST",
       headers: { "x-authorization": btoa(`${this.cfg.clientKey}:${this.cfg.clientSecret}`) },
     });
     if (!res.ok) throw new Error(`DUPR partner token: HTTP ${res.status}`);
-    const body = (await res.json()) as { result?: { token?: string; expiration?: number } };
+    const body = (await res.json()) as { result?: { token?: string; expiry?: string } };
     const token = body.result?.token;
     if (!token) throw new Error("DUPR partner token missing in response");
-    this.partner = { token, until: body.result?.expiration ? body.result.expiration * 1000 : Date.now() + 50 * 60_000 };
+    const expiry = Date.parse(body.result?.expiry ?? "");
+    this.partner = { token, until: isFinite(expiry) ? expiry : Date.now() + 50 * 60_000 };
     return token;
   }
 
-  private async call(path: string, init: RequestInit & { userToken?: string } = {}): Promise<any> {
-    const token = init.userToken ?? (await this.partnerToken());
-    const res = await this.fetchFn(this.api + path, {
-      ...init,
-      headers: { "content-type": "application/json", authorization: `Bearer ${token}`, ...(init.headers ?? {}) },
+  private async send(url: string, path: string, method: string, headers: Record<string, string>, body?: unknown): Promise<any> {
+    const res = await this.fetchFn(url + path, {
+      method,
+      headers: body === undefined ? headers : { "content-type": "application/json", ...headers },
+      body: body === undefined ? undefined : JSON.stringify(body),
     });
     const text = await res.text();
     if (!res.ok) throw new Error(`DUPR ${path}: HTTP ${res.status} ${text.slice(0, 200)}`);
-    return text ? JSON.parse(text) : {};
+    const out = text ? JSON.parse(text) : {};
+    // DUPR can answer 200 with status FAILURE.
+    if (out?.status === "FAILURE") throw new Error(`DUPR ${path}: ${String(out.message ?? JSON.stringify(out.errors ?? "failed")).slice(0, 200)}`);
+    return out;
+  }
+
+  private async partnerCall(path: string, method: string, body?: unknown): Promise<any> {
+    return this.send(HOSTS[this.cfg.env].partner, path, method, { authorization: `Bearer ${await this.partnerToken()}` }, body);
+  }
+
+  /** Proves the client key and secret work, without touching any player or match. */
+  async checkKeys(): Promise<void> {
+    await this.partnerToken();
   }
 
   async verifyUser(accessToken: string): Promise<DuprProfile> {
-    const body = await this.call(DUPR_PATHS.basicInfo, { method: "GET", userToken: accessToken });
-    const r = body.result ?? body;
-    const ratings = r.ratings ?? r.stats ?? {};
+    const info = await this.send(HOSTS[this.cfg.env].user, DUPR_PATHS.basicInfo, "GET", { authorization: `Bearer ${accessToken}` });
+    const who = info.results?.[0];
+    if (!who?.duprId) throw new Error("DUPR did not say who logged in");
+    const duprId = String(who.duprId);
+    const r = (await this.partnerCall(DUPR_PATHS.player(duprId), "GET")).result ?? {};
+    const ratings = r.ratings ?? {};
     return {
-      duprId: String(r.duprId ?? r.dupr_id ?? ""),
-      duprUserId: String(r.id ?? r.userId ?? ""),
-      name: String(r.fullName ?? r.name ?? [r.firstName, r.lastName].filter(Boolean).join(" ") ?? ""),
-      doublesRating: num(ratings.doubles ?? ratings.doublesRating),
-      singlesRating: num(ratings.singles ?? ratings.singlesRating),
-      doublesReliability: num(ratings.doublesReliabilityScore ?? ratings.doublesVerified ?? r.doublesReliability),
-      singlesReliability: num(ratings.singlesReliabilityScore ?? ratings.singlesVerified ?? r.singlesReliability),
+      duprId,
+      duprUserId: duprId,
+      name: String(r.fullName ?? who.fullName ?? ""),
+      doublesRating: num(ratings.doubles),
+      singlesRating: num(ratings.singles),
+      doublesReliability: num(ratings.doublesReliabilityScore),
+      singlesReliability: num(ratings.singlesReliabilityScore),
     };
   }
 
   async refresh(refreshToken: string): Promise<DuprTokens> {
-    const body = await this.call(DUPR_PATHS.refreshUserToken, { method: "POST", body: JSON.stringify({ refreshToken }) });
-    const r = body.result ?? body;
+    const body = await this.send(HOSTS[this.cfg.env].user, DUPR_PATHS.refreshUserToken, "GET", { "x-refresh-token": refreshToken });
+    const r = body.result ?? {};
+    if (!r.accessToken || !r.refreshToken) throw new Error("DUPR refresh returned no tokens");
     return {
       accessToken: String(r.accessToken),
       refreshToken: String(r.refreshToken),
@@ -104,40 +160,23 @@ export class DuprHttpProvider implements RatingProvider {
     };
   }
 
+  /** The search gives match ids only; scores and opponents come from each match. */
   async matchHistory(link: DuprLink): Promise<PlayedMatch[]> {
-    const body = await this.call(DUPR_PATHS.matchHistory(link.duprUserId), { method: "GET" });
-    const hits: any[] = body.result?.hits ?? body.result ?? [];
+    const now = Math.floor(Date.now() / 1000);
+    const found = await this.partnerCall(DUPR_PATHS.matchSearch, "POST", {
+      duprId: link.duprId,
+      eventFormat: ["SINGLES", "DOUBLES"],
+      startDate: now - HISTORY_DAYS * 86_400,
+      endDate: now,
+      limit: HISTORY_LIMIT,
+      offset: 0,
+    });
+    const entries: any[] = found.results ?? found.result?.results ?? [];
     const out: PlayedMatch[] = [];
-    for (const h of hits) {
-      const teams: any[] = h.teams ?? [];
-      const mineIdx = teams.findIndex((t) => [t.player1?.duprId, t.player2?.duprId].includes(link.duprId));
-      if (mineIdx < 0 || teams.length !== 2) continue;
-      const us = teams[mineIdx];
-      const them = teams[1 - mineIdx];
-      const rating = (t: any) => {
-        const rs = [t.player1, t.player2].filter(Boolean).map((p: any) => num(p.ratings?.doubles ?? p.preRating ?? p.rating)).filter((x): x is number => x != null);
-        return rs.length ? rs.reduce((a, b) => a + b, 0) / rs.length : null;
-      };
-      const ur = rating(us);
-      const tr = rating(them);
-      if (ur == null || tr == null) continue;
-      const games: { us: number; them: number }[] = [];
-      for (let g = 1; g <= 5; g++) {
-        const a = num(us[`game${g}`]);
-        const b = num(them[`game${g}`]);
-        if (a != null && b != null && a + b > 0) games.push({ us: a, them: b });
-      }
-      if (!games.length) continue;
-      out.push({
-        id: String(h.matchId ?? h.id),
-        playedAt: new Date(h.eventDate ?? h.matchDate ?? Date.now()).toISOString(),
-        teamRating: ur,
-        opponentRating: tr,
-        games,
-        partnerName: [us.player1, us.player2].find((p: any) => p && p.duprId !== link.duprId)?.fullName,
-        opponentNames: [them.player1, them.player2].filter(Boolean).map((p: any) => String(p.fullName ?? "")),
-        eventName: h.eventName ?? h.league ?? undefined,
-      });
+    for (const e of entries.slice(0, HISTORY_LIMIT)) {
+      const body = await this.partnerCall(DUPR_PATHS.match(String(e.matchId)), "GET");
+      const played = playedMatch(body.result ?? body, link.duprId);
+      if (played) out.push(played);
     }
     return out;
   }
@@ -149,31 +188,34 @@ export class DuprHttpProvider implements RatingProvider {
       t.games.forEach((g, i) => (o[`game${i + 1}`] = g));
       return o;
     };
-    const body = await this.call(DUPR_PATHS.createMatch, {
-      method: "POST",
-      body: JSON.stringify({
-        identifier: m.externalId,
-        event: m.eventName,
-        location: m.location,
-        matchDate: m.playedAt.slice(0, 10),
-        format: m.format === "singles" ? "SINGLES" : "DOUBLES",
-        matchSource: "PARTNER",
-        clubId: this.cfg.clubId,
-        teamA: team(m.teamA),
-        teamB: team(m.teamB),
-      }),
+    const body = await this.partnerCall(DUPR_PATHS.createMatch, "POST", {
+      identifier: m.externalId,
+      event: m.eventName,
+      location: m.location,
+      matchDate: m.playedAt.slice(0, 10),
+      format: m.format === "singles" ? "SINGLES" : "DOUBLES",
+      // DUPR: CLUB needs a clubId, PARTNER must not have one.
+      ...(this.cfg.clubId ? { matchSource: "CLUB", clubId: Number(this.cfg.clubId) } : { matchSource: "PARTNER" }),
+      teamA: team(m.teamA),
+      teamB: team(m.teamB),
     });
-    const id = body.result?.matchId ?? body.result ?? body.matchId;
-    if (id == null) throw new Error("DUPR did not return a match id");
-    return String(id);
+    const code = body.result?.matchCode;
+    if (!code) throw new Error("DUPR did not return a match code");
+    // Deleting needs both the match code and our identifier, so keep them together.
+    return `${code}|${m.externalId}`;
   }
 
   async deleteMatch(duprMatchId: string): Promise<void> {
-    await this.call(DUPR_PATHS.deleteMatch, { method: "DELETE", body: JSON.stringify({ matchId: duprMatchId }) });
+    const [matchCode, identifier] = duprMatchId.split("|");
+    await this.partnerCall(DUPR_PATHS.deleteMatch, "DELETE", { matchCode, identifier });
   }
 
-  async subscribeRatings(webhookUrl: string): Promise<void> {
-    await this.call(DUPR_PATHS.subscribe, { method: "POST", body: JSON.stringify({ webhookUrl, topics: ["RATING"] }) });
+  async registerWebhook(webhookUrl: string): Promise<void> {
+    await this.partnerCall(DUPR_PATHS.registerWebhook, "POST", { webhookUrl, topics: ["RATING"] });
+  }
+
+  async subscribePlayer(duprId: string): Promise<void> {
+    await this.partnerCall(DUPR_PATHS.subscribePlayers, "POST", { duprIds: [duprId], topic: "RATING" });
   }
 
   parseWebhook(body: unknown): RatingUpdate[] | null {
@@ -187,8 +229,8 @@ export class DuprHttpProvider implements RatingProvider {
         duprId: String(x.duprId ?? x.dupr_id),
         doublesRating: num(x.rating?.doubles ?? x.doubles ?? x.doublesRating),
         singlesRating: num(x.rating?.singles ?? x.singles ?? x.singlesRating),
-        doublesReliability: num(x.rating?.doublesReliabilityScore ?? x.doublesReliability),
-        singlesReliability: num(x.rating?.singlesReliabilityScore ?? x.singlesReliability),
+        doublesReliability: num(x.rating?.doublesReliability ?? x.doublesReliability),
+        singlesReliability: num(x.rating?.singlesReliability ?? x.singlesReliability),
       }));
   }
 }
@@ -235,7 +277,8 @@ export class MockDuprProvider implements RatingProvider {
   }
 
   async deleteMatch(): Promise<void> {}
-  async subscribeRatings(): Promise<void> {}
+  async registerWebhook(): Promise<void> {}
+  async subscribePlayer(): Promise<void> {}
 
   parseWebhook(body: unknown): RatingUpdate[] | null {
     const b = body as any;

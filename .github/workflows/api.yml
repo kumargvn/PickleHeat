@@ -63,3 +63,14 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: bunx wrangler deploy
+      - name: Copy app secrets to the Worker
+        # Repository secrets that are set are copied over. Empty ones are left alone on the Worker.
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          DUPR_CLIENT_KEY: ${{ secrets.DUPR_CLIENT_KEY }}
+          DUPR_CLIENT_SECRET: ${{ secrets.DUPR_CLIENT_SECRET }}
+        run: |
+          jq -n '[env | to_entries[] | select(.key | IN("DATABASE_URL", "JWT_SECRET", "DUPR_CLIENT_KEY", "DUPR_CLIENT_SECRET")) | select(.value != "")] | from_entries' | bunx wrangler secret bulk
