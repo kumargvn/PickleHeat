@@ -141,6 +141,15 @@ describe("flex ladder", () => {
     expect(reacted.body.message.reactions["👍"]).toEqual([DEMO_USER_ID]);
   });
 
+  test("messages sent in the same millisecond keep their order", async () => {
+    const t = await as("demo");
+    const chat = (await call("GET", "/v1/chats", t)).body.chats[0].chat;
+    const sent = Array.from({ length: 20 }, (_, i) => `burst ${i}`);
+    for (const text of sent) await call("POST", `/v1/chats/${chat.id}/messages`, t, { text });
+    const got = (await call("GET", `/v1/chats/${chat.id}/messages`, t)).body.messages.slice(-20).map((m: any) => m.text);
+    expect(got).toEqual(sent);
+  });
+
   test("rankings move players between groups; stats and tags", async () => {
     const t = await as("demo");
     const ladder = await eventByName(t, "Sunrise Heat Climb");

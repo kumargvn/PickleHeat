@@ -104,8 +104,9 @@ export async function postMessage(deps: Deps, chatId: string, userId: string | n
   if (userId && !chat.memberIds.includes(userId)) throw new HttpError(403, "You're not in this chat", "forbidden");
   const clean = text.trim().slice(0, 2000);
   if (!clean) throw new HttpError(422, "Message is empty", "invalid");
-  // Keep ids sortable by time so "after" queries and ordering are simple.
-  const now = deps.now();
+  // Keep ids sortable by time so "after" queries and ordering are simple. Two messages in the same
+  // millisecond would sort at random, so each one is at least 1 ms after the chat's last.
+  const now = new Date(Math.max(deps.now().getTime(), (Date.parse(chat.lastMessageAt ?? "") || 0) + 1));
   const m: Message = { id: `${now.getTime().toString(36).padStart(10, "0")}-${deps.newId().slice(0, 8)}`, chatId, userId, text: clean, createdAt: now.toISOString(), reactions: {} };
   await db(deps).messages.put(m);
   await db(deps).chats.put({ ...chat, lastMessageAt: m.createdAt });
