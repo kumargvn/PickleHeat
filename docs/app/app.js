@@ -342,35 +342,112 @@ async function loadHome() {
 }
 
 // ---------- home ----------
+const SCORED_KEY = "pickleheat-scored";
+const hasScored = {
+  get() { try { return localStorage.getItem(`${SCORED_KEY}-${state.me.user.id}`) === "1"; } catch { return false; } },
+  set() { try { localStorage.setItem(`${SCORED_KEY}-${state.me.user.id}`, "1"); } catch { /* private mode */ } },
+};
+
+/** The same line all day, a different one tomorrow. */
+const today = (lines) => lines[Math.floor((Date.now() - new Date().getTimezoneOffset() * 60_000) / 86_400_000) % lines.length];
+const LINES = {
+  confirm: ["One tap and it's official.", "Good games deserve a final score.", "Lock it in while you still remember that last rally."],
+  enter: ["The game isn't over until the score is in.", "Win or learn, put it on the board.", "You did the hard part. This takes ten seconds.", "Bragging rights need receipts."],
+  waiting: ["Your part's done. Go hydrate.", "Scores are in. Rest those knees."],
+  playing: ["Paddle up. Your next game is coming.", "Warm up those dinks.", "Stay out of the kitchen. Mostly."],
+  start: ["Every rating starts with one game.", "Get four people and a court. We'll do the rest.", "Your first score is one game away."],
+};
+
+const courtArt = `<svg class="court" viewBox="0 0 440 200" preserveAspectRatio="xMaxYMid slice" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="3"><rect x="10" y="10" width="420" height="180"/><path d="M150 10V190M290 10V190M10 100H150M290 100H430"/><path d="M220 0V200" stroke-dasharray="7 6"/></g></svg>`;
+
+/** The one thing to do next, biggest on the page. */
+function spotlight(live) {
+  const items = state.live.items, players = state.live.players, uid = state.me.user.id;
+  const others = (m) => (side(m, uid) === "home" ? m.awayPlayers : m.homePlayers).map((id) => first(players, id)).join(" & ");
+  const more = (n) => (n > 1 ? `<span class="small">${n - 1} more waiting below</span>` : "");
+  const box = (tone, eyebrow, title, text, cta) => `<section class="hero spot ${tone}">${courtArt}<div class="stack"><span class="tiny">${esc(eyebrow)}</span><h2>${esc(title)}</h2><p>${esc(text)}</p><div class="row wrap">${cta}</div></div></section>`;
+
+  const confirms = items.filter((it) => it.needsMyConfirmation);
+  if (confirms.length) {
+    const m = confirms[0].match;
+    return box("coral", "Your call", `${others(m)} sent a score`, today(LINES.confirm), `<button class="btn ink" data-act="jump" data-id="${esc(m.id)}">Check the score</button>${more(confirms.length)}`);
+  }
+  const toEnter = items.filter((it) => it.match.status === "scheduled" && it.match.homePlayers.length && it.match.awayPlayers.length);
+  if (toEnter.length) {
+    const m = toEnter[0].match;
+    return box("coral", toEnter[0].eventName, `Played ${others(m)} yet?`, today(LINES.enter), `<button class="btn ink" data-act="jump" data-form-open="1" data-id="${esc(m.id)}">Enter the score</button>${more(toEnter.length)}`);
+  }
+  if (items.some((it) => it.match.status === "reported")) {
+    return box("sky", "All caught up", "Waiting on the other side", `${today(LINES.waiting)} They'll confirm your score next.`, `<a class="btn ink" href="#/events?tab=mine">See my events</a>`);
+  }
+  if (live.length) {
+    const e = live[0].event, mine = e.organizerId === uid;
+    return box("sky", STYLE[e.style] ?? "Next up", e.name, mine && e.status === "open" ? "Share the join link and fill those spots. Scores open once play starts." : today(LINES.playing), `<a class="btn ink" href="#/events/${esc(e.id)}">${mine ? "Manage event" : "Open event"}</a>`);
+  }
+  return box("coral", "Let's play", today(LINES.start), "Start a league for your group, or join one that's open. Then every score you enter shows up here.", `<a class="btn ink" href="#/create/league">Start a league</a><a class="btn ghost" href="#/events">Find one to join</a>`);
+}
+
+function ratingCard() {
+  const me = state.me, d = me.dupr, f = me.form;
+  const played = Math.min(3, state.form?.matches?.length ?? 0);
+  const rated = d.doublesRating != null || d.singlesRating != null;
+  return `<div class="hero lime row between rating">
+    <div class="stack" style="gap:8px"><span class="tiny">DUPR ${d.doublesRating == null && d.singlesRating != null ? "Singles" : "Doubles"}</span>
+      ${rated ? `<span class="big">${r2(d.doublesRating ?? d.singlesRating)}</span>${d.doublesReliability != null ? `<span class="pill">Reliability ${Math.round(d.doublesReliability)}%</span>` : ""}${d.doublesRating != null ? `<b class="small">Singles ${d.singlesRating == null ? "not rated yet" : r2(d.singlesRating)}</b>` : ""}`
+        : `<span class="big nr">Not rated yet</span><span class="small">Your rating appears here once DUPR has rated your results.</span>`}
+      <span class="small id">DUPR ID ${esc(d.duprId)}</span></div>
+    <a href="#/insights" class="form-link" aria-label="Open insights">${f ? ring(f.score, f.label) : `<span class="dots" aria-hidden="true">${[0, 1, 2].map((i) => `<i class="${i < played ? "on" : ""}"></i>`).join("")}</span><b class="small">${played} of 3 matches<br>to your Form score</b>`}</a></div>`;
+}
+
+/** First steps, until they're all done. */
+function firstSteps(live) {
+  const scored = hasScored.get() || state.live.items.some((it) => it.match.reportedBy === state.me.user.id);
+  const steps = [
+    [true, "Connect DUPR", "Done. Your account is linked.", null],
+    [live.length > 0 || state.events.length > 0 || scored, "Join or start an event", "Four players is all it takes.", "#/events"],
+    [scored, "Enter your first score", "The other side confirms it with one tap.", state.live.items.length ? "jump" : null],
+    [!!state.me.form, "Unlock your Form score", "It opens after 3 rated DUPR matches.", "#/insights"],
+  ];
+  const done = steps.filter((x) => x[0]).length;
+  if (done === steps.length) return "";
+  const next = steps.findIndex((x) => !x[0]);
+  return `<section class="card stack steps"><div class="row between"><h2>First steps</h2><b class="small muted">${done} of ${steps.length} done</b></div>
+    <div class="meter" role="img" aria-label="${done} of ${steps.length} steps done"><i style="width:${(done / steps.length) * 100}%;background:var(--lime)"></i></div>
+    <ol>${steps.map(([ok, title, text, href], i) => {
+      const inner = `<span class="check ${ok ? "ok" : ""}" aria-hidden="true">${ok ? "✓" : i + 1}</span><span><b>${title}</b><span class="small muted">${text}</span></span>`;
+      const cls = `row ${ok ? "done" : i === next ? "next" : ""}`;
+      if (ok || !href) return `<li class="${cls}">${inner}</li>`;
+      return href === "jump" ? `<li><button class="${cls}" data-act="jump" data-form-open="1" data-id="${esc(state.live.items[0].match.id)}">${inner}</button></li>` : `<li><a class="${cls}" href="${href}">${inner}</a></li>`;
+    }).join("")}</ol></section>`;
+}
+
+const emptyCta = (title, msg, href, label) => `<div class="card stack" style="gap:10px"><h3>${esc(title)}</h3><p class="muted small" style="margin:0">${esc(msg)}</p><a class="btn secondary" style="align-self:flex-start" href="${href}">${esc(label)}</a></div>`;
+
 async function home() {
   await loadHome();
-  const me = state.me, f = me.form;
+  const me = state.me;
   const myClubs = state.discover.clubs.filter((c) => c.myRole);
   const live = state.events.filter((c) => c.event.status !== "completed");
   const open = state.discover.events.filter((c) => !c.myStatus).slice(0, 2);
-  view.innerHTML = `<div class="stack">
+  const games = Object.fromEntries(state.events.map((c) => [c.event.id, c.event.gamesPerMatch]));
+  const quick = (href, icon, color, title, text) => `<a class="card row quick" href="${href}">${tile(icon, color)}<span><b>${title}</b><span class="small muted">${text}</span></span></a>`;
+  view.innerHTML = `<div class="stack home">
     <div class="row between wrap"><div><div class="muted small">${new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</div><h1 style="font-size:32px">Hey, ${esc(me.user.name.split(" ")[0])}</h1></div>
-      <div class="row">${LIVE ? "" : pill("Demo", "var(--ink)", "var(--sky)")}<a class="btn secondary" href="#/notifications" aria-label="Notifications">🔔 ${me.unread.notifications || ""}</a></div></div>
-    <div class="grid">
-      <div class="hero lime row between">
-        <div class="stack" style="gap:6px"><span class="tiny">DUPR Doubles</span><span class="big">${r2(me.dupr.doublesRating)}</span>
-          ${me.dupr.doublesReliability != null ? `<span class="pill">Reliability ${Math.round(me.dupr.doublesReliability)}%</span>` : ""}
-          <b class="small">Singles ${r2(me.dupr.singlesRating)} · ${esc(me.dupr.duprId)}</b></div>
-        <a href="#/insights" aria-label="Open insights">${f ? ring(f.score, f.label) : `<b>Form after<br>3 matches</b>`}</a>
-      </div>
-      <div class="actions">
-        <a class="card action" href="#/create/league">${tile("👥", "var(--lime)")}Create league</a>
-        <a class="card action" href="#/create/tournament">${tile("🏆", "var(--coral)")}Create tournament</a>
-        <a class="card action" href="#/events">${tile("🔍", "var(--sky)")}Find events</a>
-        <a class="card action" href="#/insights">${tile("📊", "var(--text)")}My insights</a>
-      </div>
-    </div>
-    ${state.live.items.length ? `<section class="stack"><h2>Live matches</h2><div class="grid">${state.live.items.slice(0, 4).map((it) => `<div class="stack" style="gap:6px">
+      ${LIVE ? "" : pill("Demo", "var(--ink)", "var(--sky)")}</div>
+    <div class="top-grid">${spotlight(live)}${ratingCard()}</div>
+    ${state.live.items.length ? `<section class="stack"><h2>Your matches</h2><div class="grid">${state.live.items.slice(0, 6).map((it) => `<div class="stack" style="gap:6px">
       <div class="row between small"><a href="#/events/${esc(it.eventId)}" style="color:var(--coral)"><b>${esc(it.eventName)}${it.roundNumber ? ` · Round ${it.roundNumber}` : ""}${it.groupNumber ? ` · Heat ${it.groupNumber}` : ""}</b></a>${it.chatId ? `<a href="#/chats/${esc(it.chatId)}">💬 Chat</a>` : ""}</div>
-      ${matchCard(it.match, state.live.players, {})}</div>`).join("")}</div></section>` : ""}
+      ${matchCard(it.match, state.live.players, { gamesPerMatch: games[it.eventId] })}</div>`).join("")}</div></section>` : ""}
+    ${firstSteps(live)}
+    <div class="grid quicks">
+      ${quick("#/create/league", "👥", "var(--lime)", "Create a league", "Weekly games, new partners")}
+      ${quick("#/create/tournament", "🏆", "var(--coral)", "Create a tournament", "Brackets and pools")}
+      ${quick("#/events", "🔍", "var(--sky)", "Find events", "See what's open near you")}
+      ${quick("#/insights", "📊", "var(--text)", "My insights", "Form, streaks and matches")}
+    </div>
     <div class="grid">
-      <section class="stack"><div class="row between"><h2>My leagues &amp; tournaments</h2><a href="#/events?tab=mine" class="small">See all</a></div>${live.length ? live.slice(0, 5).map(eventRow).join("") : empty("Nothing yet", "Join a Heat Climb near you or create one for your group.")}</section>
-      <section class="stack"><div class="row between"><h2>My clubs</h2><a href="#/events?tab=clubs" class="small">All clubs</a></div>${myClubs.length ? myClubs.map(clubRow).join("") : empty("No clubs yet", "Join a club to see its leagues and tournaments, and get member prices.")}</section>
+      <section class="stack"><div class="row between"><h2>My leagues &amp; tournaments</h2><a href="#/events?tab=mine" class="small">See all</a></div>${live.length ? live.slice(0, 5).map(eventRow).join("") : emptyCta("No events yet", "Heat Climb is a good first league: sign up solo and play with new partners each game.", "#/create/league", "Start a Heat Climb")}</section>
+      <section class="stack"><div class="row between"><h2>My clubs</h2><a href="#/events?tab=clubs" class="small">All clubs</a></div>${myClubs.length ? myClubs.map(clubRow).join("") : emptyCta("No clubs yet", "A club keeps your group's leagues, chat and member prices in one place.", "#/events?tab=clubs", "Browse clubs")}</section>
     </div>
     ${open.length || state.recs?.recommendations?.length ? `<section class="stack"><h2>Picked for you</h2><div class="grid">${open.map(eventRow).join("")}${(state.recs?.recommendations ?? []).slice(0, 2).map(recCard).join("")}</div></section>` : ""}
   </div>`;
@@ -446,19 +523,44 @@ function matchCard(m, players, opts) {
 
 function scoreForm(id) {
   const { m, players, opts } = matchIndex.get(id);
-  const row = (name, g, i) => `<div class="row" style="gap:8px"><span class="small muted" style="width:70px">${esc(name)}</span><input class="score-in" type="number" min="0" max="30" inputmode="numeric" name="${i}-us" value="${g.us}" aria-label="${esc(name)}, first team"><span>–</span><input class="score-in" type="number" min="0" max="30" inputmode="numeric" name="${i}-them" value="${g.them}" aria-label="${esc(name)}, second team"></div>`;
+  const row = (name, g, i, need = true) => `<div class="row" style="gap:8px"><span class="small muted" style="width:70px">${esc(name)}</span><input class="score-in" type="number" min="0" max="30" inputmode="numeric" name="${i}-us" value="${g.us ?? ""}" placeholder="0" ${need ? "required" : ""} aria-label="${esc(name)}, first team"><span>–</span><input class="score-in" type="number" min="0" max="30" inputmode="numeric" name="${i}-them" value="${g.them ?? ""}" placeholder="0" ${need ? "required" : ""} aria-label="${esc(name)}, second team"></div>`;
   let body;
   if (m.lines?.length) {
-    body = m.lines.map((l, i) => `<div class="stack" style="gap:4px"><b class="small">${esc(l.label)}</b><span class="small muted">${l.homePlayers.map((p) => esc(first(players, p))).join(" & ")} vs ${l.awayPlayers.map((p) => esc(first(players, p))).join(" & ")}</span>${row("Score", l.games[0] ?? { us: 21, them: 0 }, i)}</div>`).join("");
+    body = m.lines.map((l, i) => `<div class="stack" style="gap:4px"><b class="small">${esc(l.label)}</b><span class="small muted">${l.homePlayers.map((p) => esc(first(players, p))).join(" & ")} vs ${l.awayPlayers.map((p) => esc(first(players, p))).join(" & ")}</span>${row("Score", l.games[0] ?? {}, i)}</div>`).join("");
   } else {
     const n = Math.max(m.games.length, opts.gamesPerMatch ?? 1);
-    const games = Array.from({ length: n }, (_, i) => m.games[i] ?? { us: 11, them: 0 });
-    body = games.map((g, i) => row(`Game ${i + 1}`, g, i)).join("");
+    const games = Array.from({ length: n }, (_, i) => m.games[i] ?? {});
+    body = games.map((g, i) => row(`Game ${i + 1}`, g, i, i === 0)).join("") + (n > 1 ? `<span class="small muted">Leave a game blank if you didn't play it.</span>` : "");
   }
   const slot = document.querySelector(`#m-${CSS.escape(id)} .score-slot`);
   slot.innerHTML = `<form class="stack" data-form="score" data-id="${esc(id)}" style="gap:8px;border-top:1px solid var(--line);padding-top:10px">
-    <span class="small muted">Left number = ${opts.home ? esc(opts.home) : m.homePlayers.map((p) => esc(first(players, p))).join(" & ")}. ${opts.manager ? "Organizer entries count right away." : "The other side confirms it."}${state.detail?.event?.submitToDupr ? " The organizer reviews results before they go to DUPR." : ""}</span>
-    ${body}<div class="row"><button class="btn" type="submit">Submit</button><button class="btn secondary" type="button" data-act="score-cancel" data-id="${esc(id)}">Cancel</button></div></form>`;
+    <h3>How did it go?</h3><span class="small muted">Left number = ${opts.home ? esc(opts.home) : m.homePlayers.map((p) => esc(first(players, p))).join(" & ")}. ${opts.manager ? "Organizer entries count right away." : "The other side confirms it."}${state.detail?.event?.submitToDupr ? " The organizer reviews results before they go to DUPR." : ""}</span>
+    ${body}<div class="row"><button class="btn" type="submit">Send score</button><button class="btn secondary" type="button" data-act="score-cancel" data-id="${esc(id)}">Cancel</button></div></form>`;
+}
+
+/** Did the signed-in player's side win? null when it's even (one game each). */
+function playerWon(m) {
+  const w = winner({ ...m, status: "confirmed" });
+  return w == null ? null : w === side(m, state.me.user.id);
+}
+
+function cheer(m, firstOne) {
+  if (firstOne) return "First score on the board! 🎉";
+  const close = !m.lines?.length && m.games.some((g) => Math.abs(g.us - g.them) <= 2);
+  const w = playerWon(m);
+  if (w) return close ? "What a nailbiter. You got it! 🔥" : "Big win! 🔥";
+  if (w === false) return close ? "So close. Run it back!" : "Score's in. Next one's yours.";
+  return "Score's in. Good games!";
+}
+
+function celebrate() {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const box = document.createElement("div");
+  box.className = "confetti";
+  box.setAttribute("aria-hidden", "true");
+  box.innerHTML = Array.from({ length: 36 }, (_, i) => `<i style="left:${(i * 37) % 100}%;background:var(--${["lime", "coral", "sky", "text"][i % 4]});animation-delay:${(i % 9) * 60}ms;--spin:${(i % 2 ? 1 : -1) * (360 + i * 20)}deg;--drift:${((i * 53) % 120) - 60}px"></i>`).join("");
+  document.body.append(box);
+  setTimeout(() => box.remove(), 2800);
 }
 
 async function submitScore(form) {
@@ -467,16 +569,35 @@ async function submitScore(form) {
   const fd = new FormData(form);
   const read = (i) => ({ us: Number(fd.get(`${i}-us`)), them: Number(fd.get(`${i}-them`)) });
   const body = m.lines?.length ? { lines: m.lines.map((_, i) => ({ games: [read(i)] })) } : { games: [...Array(form.querySelectorAll("input").length / 2).keys()].map(read) };
+  if (body.games) {
+    const typed = body.games.map((_, i) => [fd.get(`${i}-us`), fd.get(`${i}-them`)].filter((v) => v !== "").length);
+    if (typed.includes(1)) return toast("Fill in both sides of each game you played.");
+    body.games = body.games.filter((_, i) => typed[i] === 2);
+  }
   const all = body.lines ? body.lines.flatMap((l) => l.games) : body.games;
   if (all.some((g) => g.us === g.them)) return toast("A game can't end in a tie.");
   const r = await run(() => api("POST", `/v1/matches/${encodeURIComponent(id)}/score`, body));
   if (!r) return;
   if (r.match.lines && r.match.lines.length > (m.lines?.length ?? 0) && r.match.status === "scheduled") toast("It's 2–2. Play the DreamBreaker, then enter its score.", true);
-  else toast(r.match.status === "confirmed" ? "Score saved." : "Score sent. The other side confirms it.", true);
+  else if (!side(m, state.me.user.id)) toast("Score saved.", true);
+  else {
+    const firstOne = !hasScored.get();
+    hasScored.set();
+    toast(`${cheer(r.match, firstOne)}${r.match.status === "confirmed" ? "" : " The other side confirms it next."}`, true);
+    if (firstOne || playerWon(r.match)) celebrate();
+  }
   route();
 }
 
 // ---------- events list ----------
+/** Official sites to browse and register on. Their terms don't allow copying listings without a written agreement, so we link. */
+const FINDERS = [
+  ["PickleballTournaments", "https://pickleballtournaments.com/search", "PPA Tour events and local tournaments, on a map", "PT", "var(--sky)"],
+  ["FluidPB", "https://app.fluidpb.com/", "Local tournaments and leagues", "FL", "var(--coral)"],
+];
+const finders = () => `<section class="stack" style="grid-column:1/-1"><div><h2>Find more tournaments</h2><p class="small muted" style="margin:4px 0 0">Browse and register on the official site. It opens in a new tab.</p></div>
+  <div class="grid">${FINDERS.map(([name, url, text, short, color]) => `<a class="card row quick" href="${url}" target="_blank" rel="noopener noreferrer">${tile(short, color)}<span style="flex:1;min-width:0"><b>${name}</b><span class="small muted">${text}</span></span><b class="small" style="color:var(--lime)">Browse ↗</b></a>`).join("")}</div></section>`;
+
 async function events(parts, params) {
   if (parts[0]) return eventPage(parts[0], parts[1]);
   if (params.get("tab")) state.eventsTab = params.get("tab");
@@ -489,7 +610,8 @@ async function events(parts, params) {
     body = (open.length ? `<h2 style="grid-column:1/-1">Open on PickleHeat</h2>${open.map(eventRow).join("")}` : "")
       + (recs?.recommendations?.length ? `<h2 style="grid-column:1/-1">Tournaments that fit your rating</h2>${recs.recommendations.map(recCard).join("")}<p class="small muted" style="grid-column:1/-1">Searched: ${recs.sources.filter((s) => s.ok).map((s) => esc(s.name)).join(", ")}.</p>`
         : state.me.user.lat == null ? `<div class="card stack"><h2>Where do you play?</h2><p class="muted">PickleHeat finds tournaments near you that fit your DUPR rating.</p><button class="btn" data-act="geo">Use my location</button></div>`
-          : open.length ? "" : empty("Nothing open nearby", "Try a bigger search distance in Profile, or start a Heat Climb for your group."));
+          : open.length ? "" : emptyCta("Nothing open on PickleHeat nearby", "Start a Heat Climb for your group, or look for a tournament below.", "#/create/league", "Start a Heat Climb"))
+      + finders();
   } else if (t === "mine") {
     body = state.events.length ? state.events.map(eventRow).join("") : empty("No events yet", "Start a Heat Climb with your regular group, or run a tournament.");
   } else {
@@ -1031,7 +1153,15 @@ const actions = {
   "sub-request": async (el) => { if (await run(() => api("POST", `/v1/rounds/${encodeURIComponent(el.dataset.id)}/subs`))) { toast("We've asked the league for a sub.", true); route(); } },
   "sub-accept": async (el) => { if (await run(() => api("POST", `/v1/subs/${encodeURIComponent(el.dataset.id)}/accept`))) { toast("Thanks! You're in that heat now.", true); route(); } },
   "sub-cancel": async (el) => { if (await run(() => api("POST", `/v1/subs/${encodeURIComponent(el.dataset.id)}/cancel`))) route(); },
-  "score-form": (el) => scoreForm(el.dataset.id),
+  "score-form": (el) => { scoreForm(el.dataset.id); document.querySelector(`#m-${CSS.escape(el.dataset.id)} .score-in`)?.focus(); },
+  jump: (el) => {
+    const card = document.getElementById(`m-${el.dataset.id}`);
+    if (!card) return;
+    if (el.dataset.formOpen && card.querySelector('[data-act="score-form"]')) scoreForm(el.dataset.id);
+    card.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    card.classList.add("flash");
+    card.querySelector(".score-in")?.focus({ preventScroll: true });
+  },
   "score-cancel": (el) => { document.querySelector(`#m-${CSS.escape(el.dataset.id)} .score-slot`).innerHTML = ""; },
   "verify-send": async () => {
     const r = await run(() => api("POST", "/v1/auth/email/verify/send"));
@@ -1061,7 +1191,7 @@ const actions = {
     if (!confirm("Delete this result? The match goes back to not played, and anything sent to DUPR is taken back.")) return;
     if (await run(() => api("DELETE", `/v1/matches/${encodeURIComponent(el.dataset.id)}/score`))) { toast("Result deleted.", true); route(); }
   },
-  "confirm-score": async (el) => { if (await run(() => api("POST", `/v1/matches/${encodeURIComponent(el.dataset.id)}/confirm`))) { toast("Confirmed.", true); route(); } },
+  "confirm-score": async (el) => { if (await run(() => api("POST", `/v1/matches/${encodeURIComponent(el.dataset.id)}/confirm`))) { hasScored.set(); toast("It's official. Good games! 🤝", true); route(); } },
   "club-join": async (el) => { if (await run(() => api("POST", `/v1/clubs/${encodeURIComponent(el.dataset.id)}/join`))) route(); },
   "club-leave": async (el) => { if (confirm("Leave this club?") && (await run(() => api("POST", `/v1/clubs/${encodeURIComponent(el.dataset.id)}/leave`)))) route(); },
   "club-role": async (el) => { if (await run(() => api("PATCH", `/v1/clubs/${encodeURIComponent(el.dataset.id)}/members/${encodeURIComponent(el.dataset.user)}`, { role: el.dataset.role }))) route(); },
