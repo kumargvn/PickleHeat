@@ -466,7 +466,10 @@ export interface RatingProvider {
   matchHistory(link: DuprLink): Promise<PlayedMatch[]>;
   uploadMatch(m: DuprMatchUpload): Promise<string>;
   deleteMatch(duprMatchId: string): Promise<void>;
-  subscribeRatings(webhookUrl: string): Promise<void>;
+  /** One-time setup: where DUPR sends rating changes. */
+  registerWebhook(webhookUrl: string): Promise<void>;
+  /** Ask DUPR to send this connected player's rating changes to the webhook. */
+  subscribePlayer(duprId: string): Promise<void>;
   parseWebhook(body: unknown): RatingUpdate[] | null;
 }
 

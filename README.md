@@ -65,7 +65,7 @@ Uses your existing paid Apple Developer account and the same App Store Connect A
 
 1. Create a free Neon project; copy its connection string.
 2. Cloudflare: create an API token (Edit Workers), note the account ID.
-3. Repository secrets: `DATABASE_URL`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`. Worker secrets: `npx wrangler secret put JWT_SECRET` (32+ random characters), and later `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `DUPR_CLIENT_KEY`, `DUPR_CLIENT_SECRET`, `PICKLEBALL_COM_API_TOKEN`.
+3. Repository secrets (Settings → Secrets and variables → Actions): `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `DATABASE_URL`, `JWT_SECRET` (32+ random characters), `DUPR_CLIENT_KEY`, `DUPR_CLIENT_SECRET`. The deploy copies the last four to the Worker. Set the rest later with `npx wrangler secret put NAME`: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `PICKLEBALL_COM_API_TOKEN`.
 4. Set `PUBLIC_BASE_URL` in `server/wrangler.toml`, then run the **API** workflow with "deploy" ticked.
 5. Set the repo variable `PICKLEHEAT_API_URL` to the API URL, and `PICKLEHEAT_API_URL` in `docs/app/config.js`.
 
@@ -73,14 +73,14 @@ Without DUPR or Stripe keys the API uses the stand-in DUPR login and mock paymen
 
 ## Still to do with partners
 
-- **DUPR partner application** (tech@mydupr.com). Their checklist: SSO login, ratings shown and kept current by webhooks, match create/update/delete, user gating. All are built. Once you have UAT keys, check the endpoint paths and field names in `DUPR_PATHS` (server/src/adapters/dupr.ts) against DUPR's API explorer, then subscribe the webhook `https://<api>/v1/webhooks/dupr`.
+- **DUPR (UAT keys issued Dec 27, 2026)**. Keys go in `server/.env` for local use (`DUPR_ENV=uat`, `DUPR_CLIENT_KEY`, `DUPR_CLIENT_SECRET`; see `server/.env.example`) and in repository secrets for the deployed API (the deploy copies them to the Worker). Never commit them. `cd server && bun run dupr:check` tests the keys. Once the API is deployed, run `bun run dupr:webhook https://<api>/v1/webhooks/dupr` once so ratings stay current. `DUPR_CLUB_ID` is optional: with it, results are sent as club matches. Still needed for production keys: check the `BASIC_L1` / `PREMIUM_L1` entitlements before players register.
 - **pickleball.com / PickleballTournaments**: ask for a PPA API token; set `PICKLEBALL_COM_API_TOKEN`. Field mapping is in `server/src/adapters/tournamentSources.ts`.
 - **FluidPB**: no public API found. Ask them for one; the adapter is stubbed and off.
 - **Stripe**: create a platform account, turn on Connect (Express), add the webhook `https://<api>/v1/webhooks/payments` for `checkout.session.*` and `account.updated`.
 - **Password reset and email confirmation**: create a [Resend](https://resend.com) account, verify a sending domain, then set the secret `RESEND_API_KEY` and `EMAIL_FROM` (for example `PickleHeat <hello@yourdomain.com>`). Until both are set no email goes out, so "Forgot password" answers normally but nothing arrives.
 - **iPhone push notifications**: Apple Developer → Keys → + → tick **Apple Push Notifications service (APNs)** and download the `.p8`. Set `APNS_KEY_ID`, `APNS_TEAM_ID`, and the secret `APNS_PRIVATE_KEY` (the file's contents). On the App ID `com.gudivada.pickleheat`, tick **Push Notifications**. TestFlight and App Store builds use Apple's production push service.
 - **Join links and QR codes**: every published event has a link (`…/app/#/join/<id>`) that shows the event to anyone and brings them back to it after they sign up. The QR code is drawn in the browser and on the phone; nothing to configure.
-- **Sign in with Google (web)**: Google Cloud → APIs & Services → Credentials → Create OAuth client ID → Web application. Add the site's origin (for example `https://kumargvn.github.io`) under Authorized JavaScript origins. Put the client ID in `GOOGLE_CLIENT_ID` in `docs/app/config.js` and in `GOOGLE_CLIENT_IDS` on the API. The button stays hidden until both are set. A Google sign-in joins an existing Sign in with Apple account with the same email; an email that already has a password keeps signing in with the password.
+- **Sign in with Google (web)**: Google Cloud → APIs & Services → Credentials → Create OAuth client ID → Web application. Add the site's origin (for example `https://thepickleheat.com`) under Authorized JavaScript origins. Put the client ID in `GOOGLE_CLIENT_ID` in `docs/app/config.js` and in `GOOGLE_CLIENT_IDS` on the API. The button stays hidden until both are set. A Google sign-in joins an existing Sign in with Apple account with the same email; an email that already has a password keeps signing in with the password.
 - **Sign in with Apple on the web**: create a Services ID (`com.gudivada.pickleheat.web`), add the web app's domain and return URL, and add it to `APPLE_AUDIENCES`.
 
 ## Keeping iOS and the API in agreement

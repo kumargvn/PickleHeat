@@ -1,0 +1,28 @@
+name: DUPR key check
+
+# Run by hand from the Actions tab. Asks DUPR UAT for a partner token with the repository secrets
+# DUPR_CLIENT_KEY and DUPR_CLIENT_SECRET. Touches no player or match, and never prints the keys.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Test the UAT keys
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+      - run: bun run dupr:check
+        env:
+          DUPR_ENV: uat
+          DUPR_CLIENT_KEY: ${{ secrets.DUPR_CLIENT_KEY }}
+          DUPR_CLIENT_SECRET: ${{ secrets.DUPR_CLIENT_SECRET }}
