@@ -60,6 +60,8 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const r2 = (x) => (x == null ? "—" : Number(x).toFixed(2));
 const money = (c) => `$${(c / 100).toFixed(c % 100 === 0 ? 0 : 2)}`;
 const pretty = (d) => (d ? new Date(d.slice(0, 10) + "T12:00:00Z").toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }) : "");
+/** Today where the player is, as YYYY-MM-DD. */
+const localToday = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 10); };
 const ago = (iso) => {
   if (!iso) return "";
   const s = (Date.now() - new Date(iso).getTime()) / 1000;
@@ -514,7 +516,7 @@ function matchCard(m, players, opts) {
   const tagHtml = (opts.tags ?? []).map((t) => `<span class="tag ${t}">${t.toUpperCase()}</span>`).join("");
   const lines = m.lines?.some((l) => l.games.length) ? `<div class="stack small" style="gap:2px">${m.lines.map((l) => `<div class="row between"><span class="muted">${esc(l.label)}</span><b>${l.games.map((g) => `${g.us}–${g.them}`).join(" ")}</b></div>`).join("")}</div>` : "";
   return `<div class="card stack match" style="gap:8px" id="m-${esc(m.id)}">
-    <div class="row between"><span class="row" style="gap:6px"><span class="tiny muted">${esc(m.label ?? "Match")}</span>${tagHtml}</span><span class="small" style="color:${alert ? "var(--coral)" : "var(--muted)"}">${status}</span></div>
+    <div class="row between"><span class="row" style="gap:6px"><span class="tiny muted">${esc(m.label ?? "Match")}</span>${m.playedOn && m.status !== "scheduled" ? `<span class="small muted">${pretty(m.playedOn)}</span>` : ""}${tagHtml}</span><span class="small" style="color:${alert ? "var(--coral)" : "var(--muted)"}">${status}</span></div>
     ${team("home")}${team("away")}${lines}
     ${canConfirm || canEnter ? `<div class="row wrap">${canConfirm ? `<button class="btn" data-act="confirm-score" data-id="${esc(m.id)}">Confirm ${esc(scoreText(m))}</button>` : ""}${canEnter ? `<button class="btn secondary" data-act="score-form" data-id="${esc(m.id)}">${m.games.length || m.lines?.some((l) => l.games.length) ? "Edit score" : "Enter score"}</button>` : ""}</div>` : ""}
     ${opts.extra ?? ""}
@@ -535,7 +537,8 @@ function scoreForm(id) {
   const slot = document.querySelector(`#m-${CSS.escape(id)} .score-slot`);
   slot.innerHTML = `<form class="stack" data-form="score" data-id="${esc(id)}" style="gap:8px;border-top:1px solid var(--line);padding-top:10px">
     <h3>How did it go?</h3><span class="small muted">Left number = ${opts.home ? esc(opts.home) : m.homePlayers.map((p) => esc(first(players, p))).join(" & ")}. ${opts.manager ? "Organizer entries count right away." : "The other side confirms it."}${state.detail?.event?.submitToDupr ? " The organizer reviews results before they go to DUPR." : ""}</span>
-    ${body}<div class="row"><button class="btn" type="submit">Send score</button><button class="btn secondary" type="button" data-act="score-cancel" data-id="${esc(id)}">Cancel</button></div></form>`;
+    ${body}<label style="max-width:220px">Date played<input type="date" name="playedOn" required value="${esc(m.playedOn ?? localToday())}" max="${localToday()}"></label>
+    <div class="row"><button class="btn" type="submit">Send score</button><button class="btn secondary" type="button" data-act="score-cancel" data-id="${esc(id)}">Cancel</button></div></form>`;
 }
 
 /** Did the signed-in player's side win? null when it's even (one game each). */
@@ -568,7 +571,7 @@ async function submitScore(form) {
   const { m } = matchIndex.get(id);
   const fd = new FormData(form);
   const read = (i) => ({ us: Number(fd.get(`${i}-us`)), them: Number(fd.get(`${i}-them`)) });
-  const body = m.lines?.length ? { lines: m.lines.map((_, i) => ({ games: [read(i)] })) } : { games: [...Array(form.querySelectorAll("input").length / 2).keys()].map(read) };
+  const body = m.lines?.length ? { lines: m.lines.map((_, i) => ({ games: [read(i)] })) } : { games: [...Array(form.querySelectorAll(".score-in").length / 2).keys()].map(read) };
   if (body.games) {
     const typed = body.games.map((_, i) => [fd.get(`${i}-us`), fd.get(`${i}-them`)].filter((v) => v !== "").length);
     if (typed.includes(1)) return toast("Fill in both sides of each game you played.");
@@ -576,6 +579,7 @@ async function submitScore(form) {
   }
   const all = body.lines ? body.lines.flatMap((l) => l.games) : body.games;
   if (all.some((g) => g.us === g.them)) return toast("A game can't end in a tie.");
+  body.playedOn = fd.get("playedOn") || undefined;
   const r = await run(() => api("POST", `/v1/matches/${encodeURIComponent(id)}/score`, body));
   if (!r) return;
   if (r.match.lines && r.match.lines.length > (m.lines?.length ?? 0) && r.match.status === "scheduled") toast("It's 2–2. Play the DreamBreaker, then enter its score.", true);

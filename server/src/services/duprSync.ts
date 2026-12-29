@@ -4,6 +4,7 @@
 //  submits one is it uploaded (each MLP/trips line as its own doubles match) and retried until DUPR
 //  accepts it. Two-team confirmation never sends anything to DUPR by itself.
 
+import { localDate, zoneFor } from "../domain/localDate";
 import { db } from "../db";
 import { HttpError } from "../http";
 import type { Deps, DuprLink, DuprStatus, Match, PickleHeatEvent } from "../ports";
@@ -134,7 +135,8 @@ async function upload(deps: Deps, ev: PickleHeatEvent, m: Match): Promise<Match>
           // DUPR never accepts the same identifier twice, so each submission gets its own. Retries of one submission share it.
           externalId: `${part.id}@${Date.parse(m.duprSubmittedAt ?? "") || 0}`,
           eventName: ev.name,
-          playedAt: m.scheduledAt ?? deps.now().toISOString(),
+          // Scores entered before the app asked for the date fall back to the day they were due.
+          playedOn: m.playedOn ?? m.scheduledAt?.slice(0, 10) ?? localDate(deps.now(), zoneFor(ev.state)),
           location: [ev.venue, ev.city, ev.state].filter(Boolean).join(", "),
           format: part.singles ? "singles" : "doubles",
           teamA: { duprIds: a, games: part.games.map((g) => g.us) },

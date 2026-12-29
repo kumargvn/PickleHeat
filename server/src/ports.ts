@@ -252,6 +252,8 @@ export interface Match extends Doc {
   winnerTo: Slot | null;
   loserTo: Slot | null;
   scheduledAt: string | null;
+  /** The day it was played (YYYY-MM-DD, local to the court). Set with the score; DUPR gets this date. */
+  playedOn?: string | null;
   court: string | null;
   /** Games from the home side's point of view. */
   games: GameScore[];
@@ -443,7 +445,8 @@ export interface DuprMatchUpload {
   /** Our id; DUPR echoes it back so retries are safe. */
   externalId: string;
   eventName: string;
-  playedAt: string;
+  /** YYYY-MM-DD, the day it was played. */
+  playedOn: string;
   location: string;
   format: "singles" | "doubles";
   teamA: { duprIds: string[]; games: number[] };

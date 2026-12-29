@@ -193,7 +193,7 @@ export class DuprHttpProvider implements RatingProvider {
       identifier: m.externalId,
       event: m.eventName,
       location: m.location,
-      matchDate: m.playedAt.slice(0, 10),
+      matchDate: m.playedOn,
       format: m.format === "singles" ? "SINGLES" : "DOUBLES",
       // DUPR: CLUB needs a clubId, PARTNER must not have one.
       ...(this.cfg.clubId ? { matchSource: "CLUB", clubId: Number(this.cfg.clubId) } : { matchSource: "PARTNER" }),

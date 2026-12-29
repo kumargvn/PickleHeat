@@ -1,6 +1,7 @@
 // Scores: report, confirm, corrections, deleting a result, bracket advancement, playoffs.
 // A confirmed result joins the organizer's DUPR review queue; it is never uploaded from here.
 
+import { localDate, zoneFor } from "../domain/localDate";
 import { dreamBreaker, linesOutcome } from "../domain/lines";
 import { standings, type Result } from "../domain/schedule";
 import { db } from "../db";
@@ -47,7 +48,20 @@ export async function requireMatch(deps: Deps, id: string): Promise<{ m: Match; 
   return { m, ev };
 }
 
-export async function reportScore(deps: Deps, matchId: string, userId: string, body: { games?: unknown; lines?: unknown }): Promise<Match> {
+/** The day given with the score; else the day already on the match; else today where the event is. */
+function playedOn(deps: Deps, ev: PickleHeatEvent, m: Match, given: unknown): string {
+  if (given == null || given === "") return m.playedOn ?? localDate(deps.now(), zoneFor(ev.state));
+  const day = String(given);
+  const t = Date.parse(`${day}T00:00:00Z`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !isFinite(t) || new Date(t).toISOString().slice(0, 10) !== day) throw new HttpError(422, "Enter the date you played", "invalid");
+  const now = deps.now().getTime();
+  // Somewhere on Earth it may already be tomorrow: 14 hours is the furthest ahead of UTC.
+  if (t > now + 14 * 3_600_000) throw new HttpError(422, "The date played can't be in the future", "invalid");
+  if (t < now - 366 * 86_400_000) throw new HttpError(422, "The date played is more than a year ago", "invalid");
+  return day;
+}
+
+export async function reportScore(deps: Deps, matchId: string, userId: string, body: { games?: unknown; lines?: unknown; playedOn?: unknown }): Promise<Match> {
   const { m, ev } = await requireMatch(deps, matchId);
   const manager = await canManage(deps, ev, userId);
   const side = sideOf(m, userId);
@@ -57,7 +71,7 @@ export async function reportScore(deps: Deps, matchId: string, userId: string, b
     if (!manager) throw new HttpError(409, "This score is already confirmed", "locked");
     if (m.bracket) throw new HttpError(409, "Bracket results can't be changed after they're confirmed", "locked");
   }
-  let next: Match = { ...m };
+  let next: Match = { ...m, playedOn: playedOn(deps, ev, m, body.playedOn) };
   if (m.lines?.length) {
     const input = Array.isArray(body.lines) ? body.lines : null;
     if (!input || input.length < m.lines.length || input.length > m.lines.length + 1) throw new HttpError(422, `Enter scores for all ${m.lines.length} lines`, "invalid");
@@ -134,7 +148,7 @@ export async function deleteResult(deps: Deps, matchId: string, userId: string):
     ...cleared,
     games: [],
     lines: m.lines ? m.lines.filter((l) => l.label !== "DreamBreaker").map((l) => ({ ...l, games: [] })) : null,
-    status: "scheduled", reportedBy: null, confirmedBy: null,
+    status: "scheduled", reportedBy: null, confirmedBy: null, playedOn: null,
     duprStatus: null, duprError: null, duprSubmittedBy: null, duprSubmittedAt: null,
   };
   await db(deps).matches.put(next);

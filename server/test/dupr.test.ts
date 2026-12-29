@@ -15,7 +15,7 @@ function setup(routes: Record<string, unknown>, clubId?: string) {
 }
 const P = "https://uat.mydupr.com/api";
 const U = "https://api.uat.dupr.gg";
-const upload = { externalId: "m1@1", eventName: "Heat", playedAt: "2026-12-27T10:00:00Z", location: "Austin, TX", format: "doubles" as const, teamA: { duprIds: ["AAAAAA", "BBBBBB"], games: [11] }, teamB: { duprIds: ["CCCCCC", "DDDDDD"], games: [7] } };
+const upload = { externalId: "m1@1", eventName: "Heat", playedOn: "2026-12-27", location: "Austin, TX", format: "doubles" as const, teamA: { duprIds: ["AAAAAA", "BBBBBB"], games: [11] }, teamB: { duprIds: ["CCCCCC", "DDDDDD"], games: [7] } };
 
 test("login: user token names the player, partner token reads the ratings", async () => {
   const { dupr, calls } = setup({

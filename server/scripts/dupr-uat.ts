@@ -2,6 +2,7 @@
 //   bun run dupr:uat JMQ25O,4ENDVG,90ZK4K,G7Q40M 5651742373
 // Creates a few matches between the test players and deletes every one of them, even after a failure.
 import { DuprHttpProvider } from "../src/adapters/dupr";
+import { localDate } from "../src/domain/localDate";
 import type { DuprMatchUpload } from "../src/ports";
 
 const players = (process.argv[2] ?? "").split(",").map((s) => s.trim()).filter(Boolean);
@@ -17,10 +18,10 @@ const club = new DuprHttpProvider({ ...keys, clubId });
 const raw = (path: string, method: string, body?: unknown): Promise<any> => (partner as any).partnerCall(path, method, body);
 
 const run = Date.now();
-const today = new Date().toISOString();
+const today = localDate(new Date(), "America/Chicago");
 const [a, b, c, d] = players as [string, string, string, string];
 const doubles = (tag: string): DuprMatchUpload => ({
-  externalId: `uat-${run}-${tag}`, eventName: "PickleHeat UAT test", playedAt: today, location: "Leander, TX", format: "doubles",
+  externalId: `uat-${run}-${tag}`, eventName: "PickleHeat UAT test", playedOn: today, location: "Leander, TX", format: "doubles",
   teamA: { duprIds: [a, b], games: [11, 9, 11] }, teamB: { duprIds: [c, d], games: [7, 11, 8] },
 });
 const singles = (tag: string): DuprMatchUpload => ({ ...doubles(tag), format: "singles", teamA: { duprIds: [a], games: [11] }, teamB: { duprIds: [c], games: [6] } });

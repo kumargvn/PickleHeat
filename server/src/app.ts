@@ -417,7 +417,7 @@ export function buildRouter(): Router<Ctx> {
   // ----- matches -----
   r.on("POST", "/v1/matches/:id/score", async (req, { deps }, p) => {
     const user = await auth(req, deps);
-    return json({ match: await reportScore(deps, p.id, user.id, await readJson<{ games?: unknown; lines?: unknown }>(req)) });
+    return json({ match: await reportScore(deps, p.id, user.id, await readJson<{ games?: unknown; lines?: unknown; playedOn?: unknown }>(req)) });
   });
 
   r.on("POST", "/v1/matches/:id/confirm", async (req, { deps }, p) => {
