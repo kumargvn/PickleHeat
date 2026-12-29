@@ -23,7 +23,8 @@ EMAIL_FROM = ""
 APNS_KEY_ID = ""
 APNS_TEAM_ID = ""
 APNS_BUNDLE_ID = "com.gudivada.pickleheat"
-SAMPLE_TOURNAMENTS = "true"
+# Made-up tournaments for demos. Never on the live site.
+SAMPLE_TOURNAMENTS = "false"
 
 # Every hour: refresh DUPR tokens about to expire and retry DUPR uploads that failed.
 [triggers]
