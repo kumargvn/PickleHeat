@@ -8,6 +8,7 @@
     "typecheck": "tsc --noEmit",
     "vectors": "bun run scripts/make-vectors.ts",
     "dupr:check": "bun run scripts/dupr.ts check",
+    "dupr:uat": "bun run scripts/dupr-uat.ts",
     "dupr:webhook": "bun run scripts/dupr.ts webhook",
     "deploy": "wrangler deploy"
   },

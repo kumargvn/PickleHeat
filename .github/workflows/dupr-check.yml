@@ -1,9 +1,17 @@
 name: DUPR key check
 
 # Run by hand from the Actions tab. Asks DUPR UAT for a partner token with the repository secrets
-# DUPR_CLIENT_KEY and DUPR_CLIENT_SECRET. Touches no player or match, and never prints the keys.
+# DUPR_CLIENT_KEY and DUPR_CLIENT_SECRET, and never prints the keys. With four test players filled in,
+# it also sends UAT matches between them, reads them back and deletes them.
 on:
   workflow_dispatch:
+    inputs:
+      players:
+        description: "Four UAT test DUPR IDs, comma separated (empty: only check the keys)"
+        default: ""
+      club:
+        description: "UAT club ID (optional)"
+        default: ""
 
 permissions:
   contents: read
@@ -26,3 +34,12 @@ jobs:
           DUPR_ENV: uat
           DUPR_CLIENT_KEY: ${{ secrets.DUPR_CLIENT_KEY }}
           DUPR_CLIENT_SECRET: ${{ secrets.DUPR_CLIENT_SECRET }}
+      - name: End-to-end test on DUPR UAT
+        if: inputs.players != ''
+        run: bun run dupr:uat "$PLAYERS" "$CLUB"
+        env:
+          DUPR_ENV: uat
+          DUPR_CLIENT_KEY: ${{ secrets.DUPR_CLIENT_KEY }}
+          DUPR_CLIENT_SECRET: ${{ secrets.DUPR_CLIENT_SECRET }}
+          PLAYERS: ${{ inputs.players }}
+          CLUB: ${{ inputs.club }}
