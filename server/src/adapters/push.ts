@@ -4,6 +4,7 @@
 // APNs needs HTTP/2. Cloudflare Workers' fetch speaks it; Bun's does not yet, so the local
 // Bun entry should leave the APNS_* settings empty.
 
+import { platformFetch } from "./fetch";
 import type { Device, PushMessage, PushSender } from "../ports";
 import { b64urlDecode } from "./crypto";
 
@@ -29,7 +30,7 @@ export class ApnsPushSender implements PushSender {
   private key: Promise<CryptoKey> | null = null;
   private jwt: { token: string; at: number } | null = null;
 
-  constructor(private cfg: ApnsConfig, private fetchFn: typeof fetch = fetch, private now: () => number = Date.now) {}
+  constructor(private cfg: ApnsConfig, private fetchFn: typeof fetch = platformFetch, private now: () => number = Date.now) {}
 
   private importKey(): Promise<CryptoKey> {
     if (!this.key) {
