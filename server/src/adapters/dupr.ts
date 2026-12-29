@@ -9,6 +9,7 @@
 //
 // MockDuprProvider behaves the same way with fake data. It is used until partner keys exist.
 
+import { platformFetch } from "./fetch";
 import type { PlayedMatch } from "../domain/types";
 import type { DuprLink, DuprMatchUpload, DuprProfile, DuprTokens, RatingProvider, RatingUpdate } from "../ports";
 import { sampleMatches, samplePlayer } from "./sample";
@@ -87,7 +88,7 @@ export class DuprHttpProvider implements RatingProvider {
   readonly name = "dupr";
   private partner: { token: string; until: number } | null = null;
 
-  constructor(private cfg: DuprConfig, private fetchFn: typeof fetch = fetch) {}
+  constructor(private cfg: DuprConfig, private fetchFn: typeof fetch = platformFetch) {}
 
   ssoUrl(): string {
     return HOSTS[this.cfg.env].sso + btoa(this.cfg.clientKey);

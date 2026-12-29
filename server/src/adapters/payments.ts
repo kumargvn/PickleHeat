@@ -6,6 +6,7 @@
 //
 // MockPaymentProvider: same behaviour without real money, for demo mode and tests.
 
+import { platformFetch } from "./fetch";
 import type { CheckoutRequest, PaymentEvent, PaymentProvider, PayoutAccount, User } from "../ports";
 import { hmacHex, safeEqual } from "./crypto";
 
@@ -34,7 +35,7 @@ export function stripeForm(obj: Record<string, unknown>, prefix = ""): string {
 export class StripeConnectProvider implements PaymentProvider {
   readonly name = "stripe";
 
-  constructor(private secretKey: string, private webhookSecret: string, private fetchFn: typeof fetch = fetch) {}
+  constructor(private secretKey: string, private webhookSecret: string, private fetchFn: typeof fetch = platformFetch) {}
 
   private async call(method: "GET" | "POST", path: string, params?: Record<string, unknown>, idempotencyKey?: string): Promise<any> {
     const headers: Record<string, string> = { authorization: `Bearer ${this.secretKey}` };

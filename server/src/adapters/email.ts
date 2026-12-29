@@ -1,6 +1,7 @@
 // Email adapters. Resend: one HTTPS call, works on Workers. Log: sends nothing and keeps the
 // messages in memory (local development, demo mode and tests).
 
+import { platformFetch } from "./fetch";
 import type { EmailMessage, EmailSender } from "../ports";
 
 export class ResendEmailSender implements EmailSender {
@@ -8,7 +9,7 @@ export class ResendEmailSender implements EmailSender {
   readonly live = true;
 
   /** @param from e.g. "PickleHeat <hello@yourdomain.com>"; the domain must be verified in Resend. */
-  constructor(private apiKey: string, private from: string, private fetchFn: typeof fetch = fetch) {}
+  constructor(private apiKey: string, private from: string, private fetchFn: typeof fetch = platformFetch) {}
 
   async send(m: EmailMessage): Promise<void> {
     const res = await this.fetchFn("https://api.resend.com/emails", {

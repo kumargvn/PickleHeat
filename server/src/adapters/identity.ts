@@ -2,6 +2,7 @@
 // Google: verifies "Sign in with Google" ID tokens the same way (RS256, Google's public keys).
 // Dev: accepts "dev:<name>" so the API can be exercised without Apple (only when ALLOW_DEV_AUTH=true).
 
+import { platformFetch } from "./fetch";
 import type { IdentityVerifier, VerifiedIdentity } from "../ports";
 import { b64urlDecode, decodeJson } from "./crypto";
 
@@ -17,7 +18,7 @@ export class AppleIdentityVerifier implements IdentityVerifier {
   private keys: { at: number; keys: Jwk[] } | null = null;
 
   /** @param audiences bundle ID (iOS) and Services ID (web), e.g. ["com.gudivada.pickleheat", "com.gudivada.pickleheat.web"] */
-  constructor(private audiences: string[], private fetchFn: typeof fetch = fetch) {}
+  constructor(private audiences: string[], private fetchFn: typeof fetch = platformFetch) {}
 
   private async jwks(): Promise<Jwk[]> {
     if (this.keys && Date.now() - this.keys.at < 3_600_000) return this.keys.keys;
@@ -50,7 +51,7 @@ export class GoogleIdentityVerifier implements IdentityVerifier {
   private keys: { at: number; keys: Jwk[] } | null = null;
 
   /** @param clientIds OAuth client IDs from Google Cloud (web, and iOS if the app adds Google later). */
-  constructor(private clientIds: string[], private fetchFn: typeof fetch = fetch, private now: () => number = Date.now) {}
+  constructor(private clientIds: string[], private fetchFn: typeof fetch = platformFetch, private now: () => number = Date.now) {}
 
   private async jwks(): Promise<Jwk[]> {
     if (this.keys && this.now() - this.keys.at < 3_600_000) return this.keys.keys;

@@ -9,6 +9,7 @@
 //
 // Scraping either website is deliberately NOT done: it can break their terms of use.
 
+import { platformFetch } from "./fetch";
 import { distanceMiles } from "../domain/recommend";
 import type { EventFormat, TournamentEvent, TournamentListing } from "../domain/types";
 import type { TournamentSearch, TournamentSource } from "../ports";
@@ -38,7 +39,7 @@ export function ratingRangeFrom(text: string): { min: number | null; max: number
 
 export class PickleballComSource implements TournamentSource {
   readonly name = "pickleball.com";
-  constructor(private apiToken: string | undefined, private baseUrl = "https://api.pickleball.com", private fetchFn: typeof fetch = fetch) {}
+  constructor(private apiToken: string | undefined, private baseUrl = "https://api.pickleball.com", private fetchFn: typeof fetch = platformFetch) {}
 
   get enabled(): boolean {
     return !!this.apiToken;
