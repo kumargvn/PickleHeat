@@ -11,7 +11,7 @@
 
 import { platformFetch } from "./fetch";
 import type { PlayedMatch } from "../domain/types";
-import type { DuprLink, DuprMatchUpload, DuprProfile, DuprTokens, RatingProvider, RatingUpdate } from "../ports";
+import type { DuprLink, DuprMatchUpload, DuprProfile, DuprTokens, RatingProvider, RatingUpdate, DuprClub } from "../ports";
 import { sampleMatches, samplePlayer } from "./sample";
 
 export type DuprEnv = "uat" | "production";
@@ -21,11 +21,13 @@ const HOSTS = {
   production: { partner: "https://prod.mydupr.com/api", user: "https://api.dupr.gg", sso: "https://dashboard.dupr.com/login-external-app/" },
 } as const;
 
-/** Partner API paths, except the two marked "user API". */
+/** Partner API paths, except those marked "user API". */
 export const DUPR_PATHS = {
   partnerToken: "/auth/v1.0/token",
   refreshUserToken: "/auth/v2.0/refresh", // user API
   basicInfo: "/public/user/info", // user API
+  subscriptions: "/subscription/active", // user API
+  clubMembership: "/user/club/membership", // user API
   player: (duprId: string) => `/user/v1.0/${encodeURIComponent(duprId)}`,
   matchSearch: "/match/history/search",
   match: (matchId: string) => `/match/v1.0/${encodeURIComponent(matchId)}`,
@@ -43,7 +45,6 @@ export interface DuprConfig {
   clientKey: string;
   clientSecret: string;
   /** Club ID when matches are submitted on behalf of a club (optional). */
-  clubId?: string;
 }
 
 const num = (x: unknown): number | null => (typeof x === "number" && isFinite(x) ? x : typeof x === "string" && x.trim() !== "" && isFinite(Number(x)) ? Number(x) : null);
@@ -196,7 +197,7 @@ export class DuprHttpProvider implements RatingProvider {
       matchDate: m.playedOn,
       format: m.format === "singles" ? "SINGLES" : "DOUBLES",
       // DUPR: CLUB needs a clubId, PARTNER must not have one.
-      ...(this.cfg.clubId ? { matchSource: "CLUB", clubId: Number(this.cfg.clubId) } : { matchSource: "PARTNER" }),
+      ...(m.clubId ? { matchSource: "CLUB", clubId: Number(m.clubId) } : { matchSource: "PARTNER" }),
       teamA: team(m.teamA),
       teamB: team(m.teamB),
     });
@@ -217,6 +218,36 @@ export class DuprHttpProvider implements RatingProvider {
 
   async subscribePlayer(duprId: string): Promise<void> {
     await this.partnerCall(DUPR_PATHS.subscribePlayers, "POST", { duprIds: [duprId], topic: "RATING" });
+  }
+
+  async unsubscribePlayer(duprId: string): Promise<void> {
+    await this.partnerCall(DUPR_PATHS.subscribePlayers, "DELETE", { duprIds: [duprId], topic: "RATING" });
+  }
+
+  async entitlements(accessToken: string): Promise<string[]> {
+    const body = await this.send(HOSTS[this.cfg.env].user, DUPR_PATHS.subscriptions, "POST", { authorization: `Bearer ${accessToken}` });
+    // The spec has a list of subscriptions; the guide shows a single one.
+    const subs: any[] = body.subscriptions ?? body.result?.subscriptions ?? (body.entitlements ? [body] : body.result?.entitlements ? [body.result] : null);
+    if (!Array.isArray(subs)) throw new Error(`DUPR returned no entitlements (fields: ${Object.keys(body).join(", ")})`);
+    return [...new Set(subs.flatMap((s) => (Array.isArray(s?.entitlements?.tournaments) ? s.entitlements.tournaments.map(String) : [])))];
+  }
+
+  async clubs(accessToken: string): Promise<DuprClub[]> {
+    const body = await this.send(HOSTS[this.cfg.env].user, DUPR_PATHS.clubMembership, "GET", { authorization: `Bearer ${accessToken}` });
+    // The spec leaves the wrapper open, so accept a bare list or one inside result(s).
+    const list = [body, body.results, body.result, body.result?.results, body.clubs, body.result?.clubs].find(Array.isArray) as any[] | undefined;
+    return (list ?? []).filter((c) => c?.clubId != null).map((c) => ({ clubId: String(c.clubId), name: String(c.clubName ?? "DUPR club"), role: String(c.role ?? "").toUpperCase() }));
+  }
+
+  async confirmRating(update: RatingUpdate): Promise<RatingUpdate> {
+    const r = (await this.partnerCall(DUPR_PATHS.player(update.duprId), "GET")).result?.ratings ?? {};
+    return {
+      duprId: update.duprId,
+      doublesRating: num(r.doubles),
+      singlesRating: num(r.singles),
+      doublesReliability: num(r.doublesReliabilityScore),
+      singlesReliability: num(r.singlesReliabilityScore),
+    };
   }
 
   parseWebhook(body: unknown): RatingUpdate[] | null {
@@ -280,6 +311,22 @@ export class MockDuprProvider implements RatingProvider {
   async deleteMatch(): Promise<void> {}
   async registerWebhook(): Promise<void> {}
   async subscribePlayer(): Promise<void> {}
+  async unsubscribePlayer(): Promise<void> {}
+
+  /** Stand-in accounts: "mock-banned…" is restricted, "mock-plus…" has DUPR+. */
+  async entitlements(accessToken: string): Promise<string[]> {
+    if (accessToken.startsWith("mock-banned")) return [];
+    return accessToken.startsWith("mock-plus") ? ["BASIC_L1", "PREMIUM_L1"] : ["BASIC_L1"];
+  }
+
+  /** "mock-director…" runs a stand-in club; everyone else only plays there. */
+  async clubs(accessToken: string): Promise<DuprClub[]> {
+    return [{ clubId: "1234567890", name: "Sample DUPR Club", role: accessToken.startsWith("mock-director") ? "DIRECTOR" : "PLAYER" }];
+  }
+
+  async confirmRating(update: RatingUpdate): Promise<RatingUpdate> {
+    return update;
+  }
 
   parseWebhook(body: unknown): RatingUpdate[] | null {
     const b = body as any;

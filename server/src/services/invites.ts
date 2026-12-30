@@ -1,6 +1,7 @@
 // Organizer imports: paste a list of players (name, email, DUPR ID). When a listed player signs
 // up or connects DUPR, they're added to the event automatically (no payment: the organizer comped them).
 
+import { requireEntitlement } from "./duprAccess";
 import { db } from "../db";
 import { HttpError } from "../http";
 import { INDIVIDUAL_STYLES, type Deps, type Entry, type Invite } from "../ports";
@@ -67,7 +68,11 @@ async function joinFromInvite(deps: Deps, inv: Invite, userId: string): Promise<
   await db(deps).invites.put({ ...inv, status: "joined" });
   const entries = await db(deps).entries.find({ eventId: ev.id });
   if (entries.some((e) => e.playerIds.includes(userId) && e.status !== "withdrawn" && e.status !== "refunded")) return false;
-  if (INDIVIDUAL_STYLES.includes(ev.style)) {
+  // Someone DUPR has restricted, or without DUPR+ when it's required, isn't added. They get the reason when they register.
+  const allowed = await requireEntitlement(deps, [userId], "BASIC_L1", null)
+    .then(() => (ev.duprPlusOnly ? requireEntitlement(deps, [userId], "PREMIUM_L1", null) : undefined))
+    .then(() => true, () => false);
+  if (INDIVIDUAL_STYLES.includes(ev.style) && allowed) {
     const entry: Entry = { id: deps.newId(), eventId: ev.id, playerIds: [userId], teamName: (await db(deps).users.get(userId))?.name ?? inv.name, teamRating: (await db(deps).dupr.get(userId))?.doublesRating ?? null, status: "confirmed", comped: true, createdAt: deps.now().toISOString() };
     await db(deps).entries.put(entry);
     if (!ev.ladder.includes(userId)) await db(deps).events.put({ ...ev, ladder: [...ev.ladder, userId] });
@@ -75,7 +80,7 @@ async function joinFromInvite(deps: Deps, inv: Invite, userId: string): Promise<
     if (chat && !chat.memberIds.includes(userId)) await db(deps).chats.put({ ...chat, memberIds: [...chat.memberIds, userId] });
     await notify(deps, [userId], { kind: "invite_joined", title: `You're in ${ev.name}`, body: "The organizer added you. See your schedule in the app.", link: `events/${ev.id}` });
   } else {
-    await notify(deps, [userId], { kind: "invite", title: `You're invited to ${ev.name}`, body: "Register your team from the event page.", link: `events/${ev.id}` });
+    await notify(deps, [userId], { kind: "invite", title: `You're invited to ${ev.name}`, body: INDIVIDUAL_STYLES.includes(ev.style) ? "Register from the event page." : "Register your team from the event page.", link: `events/${ev.id}` });
   }
   return true;
 }

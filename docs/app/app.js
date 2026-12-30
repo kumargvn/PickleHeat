@@ -496,6 +496,10 @@ function winner(m) {
 const matchIndex = new Map(); // id -> { match, players, opts } for score forms
 
 /** opts: { home, away, tags, manager, gamesPerMatch } */
+/** DUPR asks for a clear way to reach our support team about a match. */
+const SUPPORT_EMAIL = "ramkumar.gudivada@gmail.com";
+const disputeLink = (m) => `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("Match problem on PickleHeat")}&body=${encodeURIComponent(`What's wrong with this match?\n\n\n\nScore: ${scoreText(m) || "none"}\nMatch: ${m.id}\nEvent: ${location.origin}${location.pathname}#/events/${m.eventId}`)}`;
+
 function matchCard(m, players, opts) {
   matchIndex.set(m.id, { m, players, opts });
   const me = state.me.user.id, mine = side(m, me), rep = m.reportedBy ? side(m, m.reportedBy) : null;
@@ -520,6 +524,7 @@ function matchCard(m, players, opts) {
     ${team("home")}${team("away")}${lines}
     ${canConfirm || canEnter ? `<div class="row wrap">${canConfirm ? `<button class="btn" data-act="confirm-score" data-id="${esc(m.id)}">Confirm ${esc(scoreText(m))}</button>` : ""}${canEnter ? `<button class="btn secondary" data-act="score-form" data-id="${esc(m.id)}">${m.games.length || m.lines?.some((l) => l.games.length) ? "Edit score" : "Enter score"}</button>` : ""}</div>` : ""}
     ${opts.extra ?? ""}
+    ${m.status !== "scheduled" && (mine || opts.manager) ? `<a class="small muted" style="align-self:flex-start;text-decoration:underline" href="${disputeLink(m)}">Report a problem with this match</a>` : ""}
     <div class="score-slot"></div></div>`;
 }
 
@@ -653,7 +658,7 @@ async function eventPage(id, sub) {
   else body = playersPane(d);
   view.innerHTML = `<div class="stack">
     <div class="card stack" style="gap:8px">
-      <div class="row wrap" style="gap:6px">${pill(STYLE[e.style].toUpperCase(), "var(--ink)", e.kind === "league" ? "var(--lime)" : "var(--coral)")}${pill(STATUS[e.status])}<span style="flex:1"></span>
+      <div class="row wrap" style="gap:6px">${pill(STYLE[e.style].toUpperCase(), "var(--ink)", e.kind === "league" ? "var(--lime)" : "var(--coral)")}${e.duprPlusOnly ? pill("DUPR+ MEMBERS", "var(--ink)", "var(--sky)") : ""}${e.duprClubName ? pill(`DUPR club: ${e.duprClubName}`) : ""}${pill(STATUS[e.status])}<span style="flex:1"></span>
         ${d.chatId ? `<a class="btn secondary" href="#/chats/${esc(d.chatId)}">💬 Event chat</a>` : ""}<button class="btn secondary" data-act="share" data-name="${esc(e.name)}">Share</button></div>
       <h1>${esc(e.name)}</h1>
       ${d.club ? `<a href="#/clubs/${esc(d.club.id)}" style="color:var(--sky)"><b>🏠 ${esc(d.club.name)}</b></a>` : ""}
@@ -983,10 +988,16 @@ async function create(parts, params) {
     <div class="form2"><label>Min DUPR (optional)<input type="number" step="0.05" min="1" max="8" name="minRating" value="3.0"></label><label>Max DUPR (optional)<input type="number" step="0.05" min="1" max="8" name="maxRating" value="4.0"></label></div>
     <label class="check"><input type="checkbox" name="submitToDupr" checked> Send results to DUPR</label>
     <label class="check"><input type="checkbox" name="requireDuprVerified" checked> DUPR-connected players only</label>
+    <label class="check"><input type="checkbox" name="duprPlusOnly"> DUPR+ members only</label>
+    <div id="dupr-club"></div>
     <div class="form2"><label>Entry fee per player ($)<input type="number" step="1" min="0" name="fee" value="0"></label>${clubs.length ? `<label>Club member price ($, optional)<input type="number" step="1" min="0" name="memberFee"></label>` : ""}</div>
     ${state.me.payouts.ready ? `<p class="small" style="color:var(--lime)">✓ Entry fees go to your payout account.</p>` : `<p class="small muted">Charging a fee? <a href="#/payouts">Set up payouts</a> first so the money reaches you.</p>`}
     <label class="check"><input type="checkbox" name="openNow" checked> Open registration now</label>
     <button class="btn block" type="submit">Create</button></form>`;
+  // Only clubs where DUPR says this player is a director or organizer. Optional, so problems stay quiet.
+  const mine = await api("GET", "/v1/dupr/clubs").catch(() => null);
+  const slot = document.getElementById("dupr-club");
+  if (slot && mine?.clubs?.length) slot.innerHTML = `<label>Send results for a DUPR club (optional)<select name="duprClubId"><option value="">No DUPR club</option>${mine.clubs.map((c) => `<option value="${esc(c.clubId)}">${esc(c.name)}</option>`).join("")}</select></label>`;
 }
 
 async function submitCreate(form) {
@@ -997,6 +1008,7 @@ async function submitCreate(form) {
     capacity: num("capacity"), venue: fd.get("venue"), city: fd.get("city"), state: fd.get("state"), minRating: num("minRating"), maxRating: num("maxRating"),
     feeCents: Math.round((num("fee") ?? 0) * 100), memberFeeCents: num("memberFee") != null ? Math.round(num("memberFee") * 100) : undefined,
     submitToDupr: fd.get("submitToDupr") === "on", requireDuprVerified: fd.get("requireDuprVerified") === "on",
+    duprPlusOnly: fd.get("duprPlusOnly") === "on", duprClubId: fd.get("duprClubId") || undefined,
   };
   const r = await run(() => api("POST", "/v1/events", body));
   if (!r) return;

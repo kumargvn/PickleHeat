@@ -12,6 +12,9 @@ on:
       club:
         description: "UAT club ID (optional)"
         default: ""
+      webhook:
+        description: "Register this https:// address for rating updates (one time)"
+        default: ""
 
 permissions:
   contents: read
@@ -43,3 +46,11 @@ jobs:
           DUPR_CLIENT_SECRET: ${{ secrets.DUPR_CLIENT_SECRET }}
           PLAYERS: ${{ inputs.players }}
           CLUB: ${{ inputs.club }}
+      - name: Register the rating webhook
+        if: ${{ !cancelled() && inputs.webhook != '' }}
+        run: bun run dupr:webhook "$WEBHOOK"
+        env:
+          DUPR_ENV: uat
+          DUPR_CLIENT_KEY: ${{ secrets.DUPR_CLIENT_KEY }}
+          DUPR_CLIENT_SECRET: ${{ secrets.DUPR_CLIENT_SECRET }}
+          WEBHOOK: ${{ inputs.webhook }}

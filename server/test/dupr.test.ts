@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import { DuprHttpProvider } from "../src/adapters/dupr";
 import type { DuprLink } from "../src/ports";
 
-function setup(routes: Record<string, unknown>, clubId?: string) {
+function setup(routes: Record<string, unknown>) {
   const calls: { key: string; headers: Record<string, string>; body: any }[] = [];
   const fake = (async (url: string, init: RequestInit) => {
     const key = `${init.method} ${url}`;
@@ -11,7 +11,7 @@ function setup(routes: Record<string, unknown>, clubId?: string) {
     if (key.endsWith("/auth/v1.0/token")) return Response.json({ status: "SUCCESS", result: { token: "partner", expiry: new Date(Date.now() + 3_600_000).toISOString() } });
     return key in routes ? Response.json(routes[key]) : new Response("no route", { status: 404 });
   }) as unknown as typeof fetch;
-  return { calls, dupr: new DuprHttpProvider({ env: "uat", clientKey: "k", clientSecret: "s", clubId }, fake) };
+  return { calls, dupr: new DuprHttpProvider({ env: "uat", clientKey: "k", clientSecret: "s" }, fake) };
 }
 const P = "https://uat.mydupr.com/api";
 const U = "https://api.uat.dupr.gg";
@@ -47,8 +47,8 @@ test("create then delete uses the match code and identifier", async () => {
 });
 
 test("with a club id, matches are club matches", async () => {
-  const { dupr, calls } = setup({ [`POST ${P}/match/v1.0/create`]: { result: { matchCode: "1" } } }, "42");
-  await dupr.uploadMatch(upload);
+  const { dupr, calls } = setup({ [`POST ${P}/match/v1.0/create`]: { result: { matchCode: "1" } } });
+  await dupr.uploadMatch({ ...upload, clubId: "42" });
   expect(calls[1]!.body).toMatchObject({ matchSource: "CLUB", clubId: 42 });
 });
 
@@ -64,4 +64,24 @@ test("history reads each match and ignores unplayed games", async () => {
 test("rating webhook in DUPR's envelope", () => {
   const { dupr } = setup({});
   expect(dupr.parseWebhook({ clientId: "x", event: "RATING", message: { duprId: "AAAAAA", rating: { doubles: "4.2", singles: "3.9", doublesReliability: 88 } } })).toEqual([{ duprId: "AAAAAA", doublesRating: 4.2, singlesRating: 3.9, doublesReliability: 88, singlesReliability: null }]);
+});
+
+test("entitlements: a list of subscriptions or a single one", async () => {
+  const one = { displayName: "DUPR+", status: "", entitlements: { tournaments: ["BASIC_L1", "PREMIUM_L1"], merchandise: [] } };
+  const url = `POST ${U}/subscription/active`;
+  expect(await setup({ [url]: { subscriptions: [one, { entitlements: { tournaments: ["BASIC_L1"] } }] } }).dupr.entitlements("t")).toEqual(["BASIC_L1", "PREMIUM_L1"]);
+  expect(await setup({ [url]: one }).dupr.entitlements("t")).toEqual(["BASIC_L1", "PREMIUM_L1"]);
+  expect(await setup({ [url]: { subscriptions: [] } }).dupr.entitlements("t")).toEqual([]);
+  await expect(setup({ [url]: { odd: 1 } }).dupr.entitlements("t")).rejects.toThrow("no entitlements");
+});
+
+test("club memberships, with or without a wrapper", async () => {
+  const list = [{ clubId: 5651742373, clubName: "Test", role: "DIRECTOR" }];
+  const want = [{ clubId: "5651742373", name: "Test", role: "DIRECTOR" }];
+  for (const body of [list, { results: list }, { status: "SUCCESS", result: list }]) expect(await setup({ [`GET ${U}/user/club/membership`]: body }).dupr.clubs("t")).toEqual(want);
+});
+
+test("a webhook's numbers are never trusted: DUPR is asked", async () => {
+  const { dupr } = setup({ [`GET ${P}/user/v1.0/AAAAAA`]: { result: { ratings: { doubles: "3.5", singles: "NR" } } } });
+  expect(await dupr.confirmRating({ duprId: "AAAAAA", doublesRating: 8, singlesRating: 8 })).toMatchObject({ doublesRating: 3.5, singlesRating: null });
 });

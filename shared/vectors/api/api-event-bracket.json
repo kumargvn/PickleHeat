@@ -26,6 +26,9 @@
   "currency": "usd",
   "requireDuprVerified": true,
   "submitToDupr": true,
+  "duprPlusOnly": false,
+  "duprClubId": null,
+  "duprClubName": null,
   "status": "in_progress",
   "ladder": [],
   "createdAt": "2026-11-07T15:04:27.000Z"

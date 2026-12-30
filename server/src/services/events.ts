@@ -1,6 +1,7 @@
 // Leagues and tournaments: create, publish, register (payment happens on the web), waitlists,
 // refunds, and schedules for team styles (round robin, pools + playoffs, single/double elimination).
 
+import { requireClubRole, requireEntitlement } from "./duprAccess";
 import { advance, buildBracket, resolve, type BNode } from "../domain/bracket";
 import { lineTemplate, TEAM_SIZE, usesLines } from "../domain/lines";
 import { roundRobin, snakePools } from "../domain/schedule";
@@ -45,6 +46,9 @@ export async function eventFromBody(deps: Deps, b: any, organizerId: string, id:
     const role = await clubRole(deps, clubId, organizerId);
     if (role !== "owner" && role !== "admin" && existing?.clubId !== clubId) throw new HttpError(403, "Only club owners and admins can create club events", "forbidden");
   }
+  const duprClubId = b.duprClubId ? str(b.duprClubId, "duprClubId", 20) : null;
+  if (duprClubId && !/^\d+$/.test(duprClubId)) throw new HttpError(422, "That isn't a DUPR club ID", "invalid");
+  const duprClubName = !duprClubId ? null : existing?.duprClubId === duprClubId ? existing.duprClubName ?? null : (await requireClubRole(deps, organizerId, duprClubId)).name;
   const feeCents = Math.round(numIn(b.feeCents ?? 0, "feeCents", 0, 100_000));
   const memberFeeCents = b.memberFeeCents == null || b.memberFeeCents === "" ? null : Math.round(numIn(b.memberFeeCents, "memberFeeCents", 0, 100_000));
   return {
@@ -72,8 +76,11 @@ export async function eventFromBody(deps: Deps, b: any, organizerId: string, id:
     feeCents,
     memberFeeCents: clubId ? memberFeeCents : null,
     currency: "usd",
-    requireDuprVerified: b.requireDuprVerified !== false,
+    requireDuprVerified: b.requireDuprVerified !== false || b.duprPlusOnly === true,
     submitToDupr: b.submitToDupr !== false,
+    duprPlusOnly: b.duprPlusOnly === true,
+    duprClubId,
+    duprClubName,
     status: existing?.status ?? "draft",
     ladder: existing?.ladder ?? [],
     createdAt: now,
@@ -81,6 +88,7 @@ export async function eventFromBody(deps: Deps, b: any, organizerId: string, id:
 }
 
 export async function createEvent(deps: Deps, user: User, body: any): Promise<PickleHeatEvent> {
+  await requireEntitlement(deps, [user.id], "BASIC_L1", user.id);
   const ev = await eventFromBody(deps, body, user.id, deps.newId(), deps.now().toISOString());
   await db(deps).events.put(ev);
   return ev;
@@ -166,6 +174,8 @@ export async function register(deps: Deps, ev: PickleHeatEvent, user: User, part
       throw new HttpError(409, `${p.name}'s DUPR ${r.toFixed(2)} is outside this event's range`, "rating_out_of_range");
     }
   }
+  await requireEntitlement(deps, playerIds, "BASIC_L1", user.id);
+  if (ev.duprPlusOnly) await requireEntitlement(deps, playerIds, "PREMIUM_L1", user.id);
   const genders = playerIds.map((id) => info[id].gender);
   if (genders.every((g) => g)) {
     const men = genders.filter((g) => g === "m").length;

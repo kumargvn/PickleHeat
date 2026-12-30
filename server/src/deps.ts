@@ -29,7 +29,6 @@ export interface Env {
   DUPR_ENV?: string; // "uat" | "production"
   DUPR_CLIENT_KEY?: string;
   DUPR_CLIENT_SECRET?: string;
-  DUPR_CLUB_ID?: string;
   // Stripe: leave empty to use mock payments
   STRIPE_SECRET_KEY?: string;
   STRIPE_WEBHOOK_SECRET?: string;
@@ -50,7 +49,7 @@ export function buildDeps(env: Env, store: Store): Deps {
   const google = allowDevAuth ? new ChainedIdentityVerifier([...(googleReal ? [googleReal] : []), new DevIdentityVerifier()]) : googleReal;
 
   const dupr = env.DUPR_CLIENT_KEY && env.DUPR_CLIENT_SECRET
-    ? new DuprHttpProvider({ env: env.DUPR_ENV === "production" ? "production" : "uat", clientKey: env.DUPR_CLIENT_KEY, clientSecret: env.DUPR_CLIENT_SECRET, clubId: env.DUPR_CLUB_ID })
+    ? new DuprHttpProvider({ env: env.DUPR_ENV === "production" ? "production" : "uat", clientKey: env.DUPR_CLIENT_KEY, clientSecret: env.DUPR_CLIENT_SECRET })
     : new MockDuprProvider(base);
 
   const payments = env.STRIPE_SECRET_KEY && env.STRIPE_WEBHOOK_SECRET

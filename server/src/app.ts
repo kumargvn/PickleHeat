@@ -1,5 +1,6 @@
 // The PickleHeat API. Pure request → response; all outside services come in through Deps.
 
+import { forgetDupr, manageableClubs } from "./services/duprAccess";
 import { formScore, insights } from "./domain/form";
 import { recommend } from "./domain/recommend";
 import type { TournamentListing } from "./domain/types";
@@ -161,8 +162,7 @@ export function buildRouter(): Router<Ctx> {
 
   r.on("DELETE", "/v1/dupr/link", async (req, { deps }) => {
     const user = await auth(req, deps);
-    await db(deps).dupr.delete(user.id);
-    await db(deps).history.delete(user.id);
+    await forgetDupr(deps, user.id);
     return json(await meView(deps, user));
   });
 
@@ -178,7 +178,16 @@ export function buildRouter(): Router<Ctx> {
     return json(await meView(deps, user));
   });
 
-  r.on("POST", "/v1/webhooks/dupr", async (req, { deps }) => json({ received: true, updated: await applyRatingWebhook(deps, await readJson<unknown>(req)) }));
+  /** DUPR clubs the signed-in player can send matches for. */
+  r.on("GET", "/v1/dupr/clubs", async (req, { deps }) => json({ clubs: await manageableClubs(deps, (await auth(req, deps)).id) }));
+
+  // DUPR's registration test may not look like a rating, and it only accepts 200.
+  r.on("GET", "/v1/webhooks/dupr", async () => json({ received: true }));
+  r.on("POST", "/v1/webhooks/dupr", async (req, { deps }) => {
+    const body = await req.json().catch(() => null);
+    const updated = body ? await applyRatingWebhook(deps, body).catch((e) => (console.error("DUPR webhook failed", (e as Error).message), 0)) : 0;
+    return json({ received: true, updated });
+  });
 
   // ----- form, insights, live matches, discover -----
   r.on("GET", "/v1/me/form", async (req, { deps }) => {
