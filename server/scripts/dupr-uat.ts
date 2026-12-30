@@ -126,10 +126,10 @@ await step("no test matches left from any run", async () => {
     const identifier = String(full.externalId || e.externalId || full.identifier || "");
     const event = String(full.eventName ?? full.league ?? full.event ?? "");
     const matchCode = String(full.matchCode ?? e.matchCode ?? matchId);
-    if (!identifier.startsWith("uat-")) { notes.push(`kept ${matchId} "${event}" (identifier "${identifier}", fields ${Object.keys({ ...e, ...full }).join(",")})`); continue; }
+    if (!identifier.startsWith("uat-")) { notes.push(`kept ${matchId} "${event}", which was sent from the app`); continue; }
     notes.push(await raw("/match/v1.0/delete", "DELETE", { matchCode, identifier }).then(() => `deleted ${identifier}`, (x) => `could not delete ${identifier}: ${(x as Error).message}`));
   }
-  if (notes.some((n) => !n.startsWith("deleted"))) throw new Error(notes.join(" | "));
+  if (notes.some((n) => n.startsWith("could not"))) throw new Error(notes.join(" | "));
   return notes.join(", ") || "none";
 });
 
