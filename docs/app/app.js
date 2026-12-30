@@ -994,10 +994,11 @@ async function create(parts, params) {
     ${state.me.payouts.ready ? `<p class="small" style="color:var(--lime)">✓ Entry fees go to your payout account.</p>` : `<p class="small muted">Charging a fee? <a href="#/payouts">Set up payouts</a> first so the money reaches you.</p>`}
     <label class="check"><input type="checkbox" name="openNow" checked> Open registration now</label>
     <button class="btn block" type="submit">Create</button></form>`;
-  // Only clubs where DUPR says this player is a director or organizer. Optional, so problems stay quiet.
-  const mine = await api("GET", "/v1/dupr/clubs").catch(() => null);
+  // Only clubs where DUPR says this player is a director or organizer.
+  const mine = await api("GET", "/v1/dupr/clubs").catch((e) => ({ clubs: [], note: `DUPR clubs: ${e.message}` }));
   const slot = document.getElementById("dupr-club");
-  if (slot && mine?.clubs?.length) slot.innerHTML = `<label>Send results for a DUPR club (optional)<select name="duprClubId"><option value="">No DUPR club</option>${mine.clubs.map((c) => `<option value="${esc(c.clubId)}">${esc(c.name)}</option>`).join("")}</select></label>`;
+  if (slot && !mine.clubs.length && mine.note) slot.innerHTML = `<p class="small muted" style="margin:0">DUPR club: none to choose. ${esc(mine.note)}</p>`;
+  if (slot && mine.clubs.length) slot.innerHTML = `<label>Send results for a DUPR club (optional)<select name="duprClubId"><option value="">No DUPR club</option>${mine.clubs.map((c) => `<option value="${esc(c.clubId)}">${esc(c.name)}</option>`).join("")}</select></label>`;
 }
 
 async function submitCreate(form) {

@@ -1,6 +1,6 @@
 // The PickleHeat API. Pure request → response; all outside services come in through Deps.
 
-import { forgetDupr, manageableClubs } from "./services/duprAccess";
+import { clubChoices, forgetDupr } from "./services/duprAccess";
 import { formScore, insights } from "./domain/form";
 import { recommend } from "./domain/recommend";
 import type { TournamentListing } from "./domain/types";
@@ -179,7 +179,7 @@ export function buildRouter(): Router<Ctx> {
   });
 
   /** DUPR clubs the signed-in player can send matches for. */
-  r.on("GET", "/v1/dupr/clubs", async (req, { deps }) => json({ clubs: await manageableClubs(deps, (await auth(req, deps)).id) }));
+  r.on("GET", "/v1/dupr/clubs", async (req, { deps }) => json(await clubChoices(deps, (await auth(req, deps)).id)));
 
   // DUPR's registration test may not look like a rating, and it only accepts 200.
   r.on("GET", "/v1/webhooks/dupr", async () => json({ received: true }));

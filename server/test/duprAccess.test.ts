@@ -74,7 +74,7 @@ test("entitlements are cached for a day, never longer; a refusal is never cached
 });
 
 test("only a club's director or organizer can link it, and the role is checked again when sending", async () => {
-  expect((await call("GET", "/v1/dupr/clubs", "ann")).body.clubs).toEqual([]);
+  expect((await call("GET", "/v1/dupr/clubs", "ann")).body).toEqual({ clubs: [], note: "DUPR lists you as player of Sample DUPR Club. Only directors and organizers can send results for a club." });
   expect((await call("GET", "/v1/dupr/clubs", "director")).body.clubs.length).toBe(1);
   expect((await call("POST", "/v1/events", "ann", newEvent({ duprClubId: "1234567890" }))).body.code).toBe("dupr_club_role");
   const made = (await call("POST", "/v1/events", "director", newEvent({ duprClubId: "1234567890" }))).body.event;
