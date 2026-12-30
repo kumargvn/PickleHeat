@@ -32,6 +32,7 @@ export const DUPR_PATHS = {
   matchSearch: "/match/history/search",
   match: (matchId: string) => `/match/v1.0/${encodeURIComponent(matchId)}`,
   createMatch: "/match/v1.0/create",
+  updateMatch: "/match/v1.0/update",
   deleteMatch: "/match/v1.0/delete",
   registerWebhook: "/v1.0/webhook",
   subscribePlayers: "/user/v1.0/subscribe/webhook-event",
@@ -190,14 +191,14 @@ export class DuprHttpProvider implements RatingProvider {
     return out;
   }
 
-  async uploadMatch(m: DuprMatchUpload): Promise<string> {
+  private matchBody(m: DuprMatchUpload): Record<string, unknown> {
     const team = (t: DuprMatchUpload["teamA"]) => {
       const o: Record<string, unknown> = { player1: t.duprIds[0] };
       if (t.duprIds[1]) o.player2 = t.duprIds[1];
       t.games.forEach((g, i) => (o[`game${i + 1}`] = g));
       return o;
     };
-    const body = await this.partnerCall(DUPR_PATHS.createMatch, "POST", {
+    return {
       identifier: m.externalId,
       event: m.eventName,
       location: m.location,
@@ -207,11 +208,36 @@ export class DuprHttpProvider implements RatingProvider {
       ...(m.clubId ? { matchSource: "CLUB", clubId: Number(m.clubId) } : { matchSource: "PARTNER" }),
       teamA: team(m.teamA),
       teamB: team(m.teamB),
-    });
+    };
+  }
+
+  async uploadMatch(m: DuprMatchUpload): Promise<string> {
+    const body = await this.partnerCall(DUPR_PATHS.createMatch, "POST", this.matchBody(m));
     const code = body.result?.matchCode;
     if (!code) throw new Error("DUPR did not return a match code");
-    // Deleting needs both the match code and our identifier, so keep them together.
+    // Updating and deleting need our identifier too, so keep them together.
     return `${code}|${m.externalId}`;
+  }
+
+  /** Corrects a match in place. It keeps the identifier it was created with. */
+  async updateMatch(duprMatchId: string, m: DuprMatchUpload): Promise<void> {
+    const [matchCode, identifier] = duprMatchId.split("|") as [string, string];
+    const body = this.matchBody({ ...m, externalId: identifier });
+    // An update clears nothing by itself, so games that no longer exist are sent as 0-0.
+    for (const t of [body.teamA, body.teamB] as Record<string, unknown>[]) for (let g = 2; g <= 5; g++) t[`game${g}`] ??= 0;
+    await this.partnerCall(DUPR_PATHS.updateMatch, "POST", { ...body, matchId: await this.numericId(matchCode, identifier, m) });
+  }
+
+  /** Updates want DUPR's numeric match ID; creating a match returns only its code. */
+  private async numericId(matchCode: string, identifier: string, m: DuprMatchUpload): Promise<number> {
+    if (/^\d+$/.test(matchCode)) return Number(matchCode);
+    const day = Math.floor(Date.parse(m.playedOn) / 1000);
+    const found = await this.partnerCall(DUPR_PATHS.matchSearch, "POST", {
+      duprId: m.teamA.duprIds[0], eventFormat: ["SINGLES", "DOUBLES"], startDate: day - 7 * 86_400, endDate: Math.floor(Date.now() / 1000) + 86_400, limit: HISTORY_LIMIT, offset: 0,
+    });
+    const hit = (found.results ?? found.result?.results ?? []).find((e: any) => e.matchCode === matchCode || e.externalId === identifier || e.identifier === identifier);
+    if (!hit) throw new Error("DUPR couldn't find the match to correct");
+    return Number(hit.matchId);
   }
 
   async deleteMatch(duprMatchId: string): Promise<void> {
@@ -328,6 +354,11 @@ export class MockDuprProvider implements RatingProvider {
   async uploadMatch(m: DuprMatchUpload): Promise<string> {
     this.uploads.push(m);
     return `mock-match-${m.externalId}`;
+  }
+
+  updates: { id: string; match: DuprMatchUpload }[] = [];
+  async updateMatch(id: string, match: DuprMatchUpload): Promise<void> {
+    this.updates.push({ id, match });
   }
 
   async deleteMatch(): Promise<void> {}

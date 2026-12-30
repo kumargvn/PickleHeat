@@ -85,19 +85,40 @@ describe("DUPR review queue", () => {
     expect((await call("POST", `/v1/matches/${matchId}/dupr/submit`, chen)).status).toBe(409); // already there
   });
 
-  test("editing a submitted result takes it back from DUPR and returns it to the queue", async () => {
+  test("a correction waits for review, then updates the same DUPR match", async () => {
     const before = mock.uploads.length;
-    const e = await call("POST", `/v1/matches/${matchId}/score`, chen, { games: [{ us: 11, them: 3 }, { us: 11, them: 4 }] });
+    const score = (them: number) => call("POST", `/v1/matches/${matchId}/score`, chen, { games: [{ us: 11, them }, { us: 11, them: 4 }] });
+    const e = await score(3);
     expect(e.body.match.duprStatus).toBe("ready");
-    expect(e.body.match.duprMatchId).toBeNull();
-    expect(deleted.some((d) => d.startsWith(`mock-match-${matchId}@`))).toBe(true);
-    expect(mock.uploads.length).toBe(before); // the correction waits for review too
+    const id = e.body.match.duprMatchId;
+    expect(id).toStartWith(`mock-match-${matchId}@`); // DUPR keeps the earlier score meanwhile
+    await runSyncJob(deps);
+    expect(mock.updates.length).toBe(0); // not sent until the organizer does
+    const s = await call("POST", `/v1/matches/${matchId}/dupr/submit`, chen);
+    expect(s.body.match).toMatchObject({ duprStatus: "submitted", duprMatchId: id });
+    expect(mock.updates.map((u) => [u.id, u.match.teamB.games])).toEqual([[id, [3, 4]]]);
+    expect(mock.uploads.length).toBe(before); // no second match
+    expect(deleted).toEqual([]);
+
+    // DUPR is down: the match stays linked, and the hourly job sends the correction.
+    await score(5);
+    const real = mock.updateMatch.bind(mock);
+    mock.updateMatch = async () => { throw new Error("DUPR is down"); };
+    const f = await call("POST", `/v1/matches/${matchId}/dupr/submit`, chen);
+    expect(f.body.match).toMatchObject({ duprStatus: "failed", duprMatchId: id });
+    mock.updateMatch = real;
+    expect(await runSyncJob(deps)).toMatchObject({ uploaded: 1, failed: 0 });
+    expect(mock.updates.at(-1)!.match.teamB.games).toEqual([5, 4]);
+    // Corrected again but not sent, for the next test.
+    await score(3);
   });
 
   test("the organizer can keep a result out of DUPR, and change their mind", async () => {
     const before = mock.uploads.length;
     const w = await call("DELETE", `/v1/matches/${matchId}/dupr`, chen);
     expect(w.body.match.duprStatus).toBe("skipped");
+    expect(w.body.match.duprMatchId).toBeNull(); // the earlier score came off DUPR too
+    expect(deleted.length).toBe(1);
     expect(w.body.match.status).toBe("confirmed"); // the score still counts in the league
     // "Submit all" leaves skipped results alone.
     const all = await call("POST", `/v1/events/${ladderId}/dupr/submit`, chen, {});

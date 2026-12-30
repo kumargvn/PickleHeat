@@ -485,6 +485,8 @@ export interface RatingProvider {
   refresh(refreshToken: string): Promise<DuprTokens>;
   matchHistory(link: DuprLink): Promise<PlayedMatch[]>;
   uploadMatch(m: DuprMatchUpload): Promise<string>;
+  /** Replaces the details of a match that's already on DUPR. */
+  updateMatch(duprMatchId: string, m: DuprMatchUpload): Promise<void>;
   deleteMatch(duprMatchId: string): Promise<void>;
   /** One-time setup: where DUPR sends rating changes. */
   registerWebhook(webhookUrl: string): Promise<void>;

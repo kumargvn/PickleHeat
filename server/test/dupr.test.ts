@@ -46,6 +46,18 @@ test("create then delete uses the match code and identifier", async () => {
   expect(calls[2]!.body).toEqual({ matchCode: "0123", identifier: "m1@1" });
 });
 
+test("a correction updates the match by its numeric id and keeps its identifier", async () => {
+  const { dupr, calls } = setup({
+    [`POST ${P}/match/v1.0/update`]: { status: "SUCCESS", result: { matchCode: "77" } },
+    [`POST ${P}/match/history/search`]: { results: [{ matchId: 5, matchCode: "ZZ" }, { matchId: 88, matchCode: "AB12" }] },
+  });
+  await dupr.updateMatch("77|m1@1", { ...upload, externalId: "m1@2", teamB: { duprIds: ["CCCCCC", "DDDDDD"], games: [8] } });
+  expect(calls[1]!.body).toMatchObject({ matchId: 77, identifier: "m1@1", matchSource: "PARTNER", teamA: { player1: "AAAAAA", game1: 11, game2: 0 }, teamB: { game1: 8, game5: 0 } });
+  await dupr.updateMatch("AB12|m1@1", upload);
+  expect(calls.at(-1)!.body.matchId).toBe(88);
+  await expect(dupr.updateMatch("NOPE|other@1", upload)).rejects.toThrow("couldn't find");
+});
+
 test("with a club id, matches are club matches", async () => {
   const { dupr, calls } = setup({ [`POST ${P}/match/v1.0/create`]: { result: { matchCode: "1" } } });
   await dupr.uploadMatch({ ...upload, clubId: "42" });
