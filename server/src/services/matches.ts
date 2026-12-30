@@ -93,8 +93,7 @@ export async function reportScore(deps: Deps, matchId: string, userId: string, b
     next.games = validGames(body.games, isIndividual(ev) ? ev.gamesPerMatch : Math.max(ev.gamesPerMatch, 3));
   }
   next = { ...next, status: manager ? "confirmed" : "reported", reportedBy: userId, confirmedBy: manager ? userId : null };
-  // Correcting a result that's already on DUPR takes it back; the corrected score returns to the review queue.
-  if (m.status === "confirmed" && m.duprMatchId) next = await removeFromDupr(deps, next);
+  // A corrected result returns to the review queue. DUPR keeps the earlier score until the organizer sends the correction.
   next = { ...next, duprStatus: null, duprError: null, duprSubmittedBy: null, duprSubmittedAt: null };
   await db(deps).matches.put(next);
   if (next.status === "confirmed") return onConfirmed(deps, ev, next);

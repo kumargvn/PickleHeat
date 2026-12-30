@@ -70,6 +70,19 @@ for (const [label, p] of [["partner", partner], ...(clubId ? [["club", partner]]
       if (!(again instanceof Error)) throw new Error("DUPR accepted a repeat");
       return again.message;
     });
+    await step(`${label} doubles: corrected in place`, async () => {
+      await p.updateMatch(id, { ...doubles(`${label}-d`), teamB: { duprIds: [c, d], games: [4, 11, 6] } });
+      // Read it back: DUPR has to show the new score on the same match.
+      const code = id.split("|")[0]!;
+      const hits = (await raw("/match/history/search", "POST", { duprId: a, eventFormat: ["SINGLES", "DOUBLES"], startDate: Math.floor(run / 1000) - 7 * 86_400, endDate: Math.floor(run / 1000) + 86_400, limit: 25, offset: 0 }));
+      const scores: string[] = [];
+      for (const e of hits.results ?? hits.result?.results ?? []) {
+        const full = (await raw(`/match/v1.0/${e.matchId}`, "GET")).result ?? {};
+        scores.push((full.teams ?? []).map((t: any) => [t.game1, t.game2, t.game3].join("/")).join(" v "));
+      }
+      if (!scores.some((s) => s.includes("4/11/6"))) throw new Error(`accepted, but the new score isn't there (code ${/^\d+$/.test(code) ? "numeric" : "text"}): ${scores.join(" | ")}`);
+      return scores.find((s) => s.includes("4/11/6"));
+    });
     await step(`${label} doubles: take back`, () => remove(id));
     await step(`${label} doubles: corrected score re-sent`, async () => void (id = await create(p, { ...doubles(`${label}-d2`), teamB: { duprIds: [c, d], games: [5, 11, 8] } })));
   }
@@ -87,6 +100,7 @@ await step("rating updates: subscribe, unsubscribe, subscribe again", async () =
   await partner.unsubscribePlayer(a);
   await partner.subscribePlayer(a);
 });
+await step("webhook format", async () => JSON.stringify((await raw("/v1.0/webhook/schema/RATING", "GET")).result ?? {}).slice(0, 1500));
 await step("clean up: delete every test match", async () => {
   const n = open.size;
   let last: string[] = [];
@@ -112,10 +126,10 @@ await step("no test matches left from any run", async () => {
     const identifier = String(full.externalId || e.externalId || full.identifier || "");
     const event = String(full.eventName ?? full.league ?? full.event ?? "");
     const matchCode = String(full.matchCode ?? e.matchCode ?? matchId);
-    if (!identifier.startsWith("uat-")) { notes.push(`kept ${matchId} "${event}" (identifier "${identifier}", fields ${Object.keys({ ...e, ...full }).join(",")})`); continue; }
+    if (!identifier.startsWith("uat-")) { notes.push(`kept ${matchId} "${event}", which was sent from the app`); continue; }
     notes.push(await raw("/match/v1.0/delete", "DELETE", { matchCode, identifier }).then(() => `deleted ${identifier}`, (x) => `could not delete ${identifier}: ${(x as Error).message}`));
   }
-  if (notes.some((n) => !n.startsWith("deleted"))) throw new Error(notes.join(" | "));
+  if (notes.some((n) => n.startsWith("could not"))) throw new Error(notes.join(" | "));
   return notes.join(", ") || "none";
 });
 

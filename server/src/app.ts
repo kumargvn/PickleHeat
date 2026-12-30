@@ -186,6 +186,8 @@ export function buildRouter(): Router<Ctx> {
   r.on("POST", "/v1/webhooks/dupr", async (req, { deps }) => {
     const body = await req.json().catch(() => null);
     const updated = body ? await applyRatingWebhook(deps, body).catch((e) => (console.error("DUPR webhook failed", (e as Error).message), 0)) : 0;
+    // Counts only: shows in the logs that DUPR is calling, without naming anyone.
+    console.log(`DUPR webhook ${String((body as any)?.event ?? (body as any)?.topic ?? "unknown").replace(/\W/g, "").slice(0, 30)}: ${updated} rating(s) saved`);
     return json({ received: true, updated });
   });
 

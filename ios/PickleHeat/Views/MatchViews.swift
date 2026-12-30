@@ -285,10 +285,16 @@ struct DuprReviewView: View {
 
     private func row(_ item: ReviewQueue.Item, _ q: ReviewQueue) -> some View {
         let m = labeled(item)
+        // A corrected result: DUPR still has the earlier score until the correction is sent.
+        let correcting = item.match.duprMatchId != nil && (item.status == "ready" || item.status == "failed")
         return VStack(alignment: .leading, spacing: 8) {
             MatchCard(match: m, players: q.players,
                       homeName: m.homeEntryId.map { detail.teamName($0) }, awayName: m.awayEntryId.map { detail.teamName($0) },
                       canManage: true) { await load(); await onChange() }
+            if correcting {
+                Text("DUPR still shows the earlier score until you send this correction.")
+                    .font(.system(size: 13)).foregroundStyle(Theme.muted)
+            }
             if item.status == "failed", let err = item.match.duprError {
                 Text(err).font(.system(size: 13)).foregroundStyle(Theme.coral)
             }
@@ -298,10 +304,15 @@ struct DuprReviewView: View {
             }
             HStack(spacing: 10) {
                 if item.status == "ready" || item.status == "failed" {
-                    Button(item.status == "failed" ? "Try again" : "Send to DUPR") { act { _ = try await model.api.submitToDupr(item.match.id) } }
+                    Button(item.status == "failed" ? "Try again" : correcting ? "Send correction" : "Send to DUPR") { act { _ = try await model.api.submitToDupr(item.match.id) } }
                         .buttonStyle(PrimaryButtonStyle())
-                    Button("Don't send") { act { _ = try await model.api.withdrawFromDupr(item.match.id) } }
-                        .buttonStyle(SecondaryButtonStyle())
+                    if correcting {
+                        Button("Take back from DUPR") { takingBack = item }
+                            .buttonStyle(SecondaryButtonStyle())
+                    } else {
+                        Button("Don't send") { act { _ = try await model.api.withdrawFromDupr(item.match.id) } }
+                            .buttonStyle(SecondaryButtonStyle())
+                    }
                 } else if item.status == "skipped" {
                     Button("Send to DUPR") { act { _ = try await model.api.submitToDupr(item.match.id) } }
                         .buttonStyle(SecondaryButtonStyle())

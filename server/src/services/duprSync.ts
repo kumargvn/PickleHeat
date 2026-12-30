@@ -124,9 +124,17 @@ export async function queueForReview(deps: Deps, ev: PickleHeatEvent, m: Match):
   return queued;
 }
 
-/** Uploads a match the organizer has submitted. Records problems on the match instead of throwing, so the hourly job can retry. */
+/** The DUPR matches made from this result, each as "match code|part id@time submitted". */
+const onDupr = (m: Match): string[] => (m.duprMatchId && m.duprMatchId !== "none" ? m.duprMatchId.split(",") : []);
+
+/**
+ * Sends a match the organizer has submitted. Parts already on DUPR are corrected in place with DUPR's
+ * update call; the rest are created. Records problems on the match instead of throwing, so the hourly job can retry.
+ */
 async function upload(deps: Deps, ev: PickleHeatEvent, m: Match): Promise<Match> {
-  const uploaded: string[] = [];
+  const before = onDupr(m);
+  const kept: string[] = [];
+  const created: string[] = [];
   let saved: Match;
   try {
     for (const part of ratedParts(m)) {
@@ -134,29 +142,35 @@ async function upload(deps: Deps, ev: PickleHeatEvent, m: Match): Promise<Match>
       const b = await duprIds(deps, part.away);
       if (!a || !b) throw new Error("Every player needs a connected DUPR account before this match can be submitted");
       await requireEntitlement(deps, [...part.home, ...part.away], "BASIC_L1", null);
-      uploaded.push(
-        await deps.dupr.uploadMatch({
-          // DUPR never accepts the same identifier twice, so each submission gets its own. Retries of one submission share it.
-          externalId: `${part.id}@${Date.parse(m.duprSubmittedAt ?? "") || 0}`,
-          eventName: ev.name,
-          // Scores entered before the app asked for the date fall back to the day they were due.
-          playedOn: m.playedOn ?? m.scheduledAt?.slice(0, 10) ?? localDate(deps.now(), zoneFor(ev.state)),
-          clubId: ev.duprClubId ?? null,
-          location: [ev.venue, ev.city, ev.state].filter(Boolean).join(", "),
-          format: part.singles ? "singles" : "doubles",
-          teamA: { duprIds: a, games: part.games.map((g) => g.us) },
-          teamB: { duprIds: b, games: part.games.map((g) => g.them) },
-        }),
-      );
+      const match = {
+        // DUPR never accepts the same identifier twice, so each new match gets its own. Retries of one submission share it.
+        externalId: `${part.id}@${Date.parse(m.duprSubmittedAt ?? "") || 0}`,
+        eventName: ev.name,
+        // Scores entered before the app asked for the date fall back to the day they were due.
+        playedOn: m.playedOn ?? m.scheduledAt?.slice(0, 10) ?? localDate(deps.now(), zoneFor(ev.state)),
+        clubId: ev.duprClubId ?? null,
+        location: [ev.venue, ev.city, ev.state].filter(Boolean).join(", "),
+        format: part.singles ? ("singles" as const) : ("doubles" as const),
+        teamA: { duprIds: a, games: part.games.map((g) => g.us) },
+        teamB: { duprIds: b, games: part.games.map((g) => g.them) },
+      };
+      const existing = before.find((id) => id.includes(`${part.id}@`));
+      if (existing) {
+        await deps.dupr.updateMatch(existing, match);
+        kept.push(existing);
+      } else created.push(await deps.dupr.uploadMatch(match));
     }
-    saved = uploaded.length
-      ? { ...m, duprMatchId: uploaded.join(","), duprSyncedAt: deps.now().toISOString(), duprError: null, duprStatus: "submitted" }
+    // A part that no longer counts comes off DUPR.
+    for (const id of before) if (!kept.includes(id)) await deps.dupr.deleteMatch(id);
+    const ids = [...kept, ...created];
+    saved = ids.length
+      ? { ...m, duprMatchId: ids.join(","), duprSyncedAt: deps.now().toISOString(), duprError: null, duprStatus: "submitted" }
       : { ...m, duprMatchId: null, duprSyncedAt: null, duprError: null, duprStatus: "not_rated" };
   } catch (e) {
-    for (const id of uploaded) await deps.dupr.deleteMatch(id).catch(() => undefined);
+    for (const id of created) await deps.dupr.deleteMatch(id).catch(() => undefined);
     saved = { ...m, duprError: (e as Error).message.slice(0, 300), duprStatus: "failed" };
     // Some lines went up and were taken back, so their identifiers are used. The retry needs new ones.
-    if (uploaded.length) saved.duprSubmittedAt = new Date(Math.max(deps.now().getTime(), (Date.parse(m.duprSubmittedAt ?? "") || 0) + 1)).toISOString();
+    if (created.length) saved.duprSubmittedAt = new Date(Math.max(deps.now().getTime(), (Date.parse(m.duprSubmittedAt ?? "") || 0) + 1)).toISOString();
   }
   await db(deps).matches.put(saved);
   return saved;
@@ -200,12 +214,10 @@ export async function withdrawFromDupr(deps: Deps, ev: PickleHeatEvent, m: Match
 
 /** Deletes every DUPR match made from this result. Throws if DUPR refuses, so we never claim a removal that didn't happen. */
 export async function removeFromDupr(deps: Deps, m: Match): Promise<Match> {
-  if (m.duprMatchId && m.duprMatchId !== "none") {
-    for (const id of m.duprMatchId.split(",")) {
-      await deps.dupr.deleteMatch(id).catch((e) => {
-        throw new HttpError(502, `DUPR didn't remove the match: ${(e as Error).message}. Try again in a moment.`, "dupr_unavailable");
-      });
-    }
+  for (const id of onDupr(m)) {
+    await deps.dupr.deleteMatch(id).catch((e) => {
+      throw new HttpError(502, `DUPR didn't remove the match: ${(e as Error).message}. Try again in a moment.`, "dupr_unavailable");
+    });
   }
   return { ...m, duprMatchId: null, duprSyncedAt: null };
 }

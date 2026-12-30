@@ -795,11 +795,14 @@ async function reviewPane(d) {
     const m = i.match, id = esc(m.id);
     const missing = i.missingDupr.map((u) => fullName(q.players, u));
     const btns = [];
-    if (i.status === "ready" || i.status === "failed") btns.push(`<button class="btn" data-act="dupr-send" data-id="${id}">${i.status === "failed" ? "Try again" : "Send to DUPR"}</button>`, `<button class="btn secondary" data-act="dupr-skip" data-id="${id}">Don't send</button>`);
+    // A corrected result: DUPR still has the earlier score until the correction is sent.
+    const correcting = (i.status === "ready" || i.status === "failed") && !!m.duprMatchId;
+    if (i.status === "ready" || i.status === "failed") btns.push(`<button class="btn" data-act="dupr-send" data-id="${id}">${i.status === "failed" ? "Try again" : correcting ? "Send correction" : "Send to DUPR"}</button>`, correcting ? `<button class="btn secondary" data-act="dupr-skip" data-id="${id}" data-sent="1">Take back from DUPR</button>` : `<button class="btn secondary" data-act="dupr-skip" data-id="${id}">Don't send</button>`);
     if (i.status === "skipped") btns.push(`<button class="btn secondary" data-act="dupr-send" data-id="${id}">Send to DUPR</button>`);
     if (i.status === "submitted") btns.push(`<button class="btn secondary" data-act="dupr-skip" data-id="${id}" data-sent="1">Take back from DUPR</button>`);
     btns.push(`<button class="btn danger" data-act="score-delete" data-id="${id}">Delete result</button>`);
     const notes = [
+      correcting ? `<span class="small muted">DUPR still shows the earlier score until you send this correction.</span>` : "",
       i.status === "failed" && m.duprError ? `<span class="small" style="color:var(--coral)">${esc(m.duprError)}</span>` : "",
       missing.length && i.status !== "submitted" ? `<span class="small" style="color:var(--coral)">Not connected to DUPR yet: ${esc(missing.join(", "))}</span>` : "",
     ].join("");
