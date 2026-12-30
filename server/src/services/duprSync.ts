@@ -4,6 +4,8 @@
 //  submits one is it uploaded (each MLP/trips line as its own doubles match) and retried until DUPR
 //  accepts it. Two-team confirmation never sends anything to DUPR by itself.
 
+import { requireClubRole, requireEntitlement } from "./duprAccess";
+import { localDate, zoneFor } from "../domain/localDate";
 import { db } from "../db";
 import { HttpError } from "../http";
 import type { Deps, DuprLink, DuprStatus, Match, PickleHeatEvent } from "../ports";
@@ -72,9 +74,11 @@ export async function applyRatingWebhook(deps: Deps, body: unknown): Promise<num
   const updates = deps.dupr.parseWebhook(body);
   if (!updates) return 0;
   let n = 0;
-  for (const u of updates) {
-    const link = (await db(deps).dupr.find({ duprId: u.duprId }))[0];
+  for (const heard of updates) {
+    const link = (await db(deps).dupr.find({ duprId: heard.duprId }))[0];
     if (!link) continue;
+    const u = await deps.dupr.confirmRating(heard).catch((e) => void console.warn("DUPR rating check failed", (e as Error).message));
+    if (!u) continue;
     await db(deps).dupr.put({
       ...link,
       doublesRating: u.doublesRating ?? link.doublesRating,
@@ -129,12 +133,15 @@ async function upload(deps: Deps, ev: PickleHeatEvent, m: Match): Promise<Match>
       const a = await duprIds(deps, part.home);
       const b = await duprIds(deps, part.away);
       if (!a || !b) throw new Error("Every player needs a connected DUPR account before this match can be submitted");
+      await requireEntitlement(deps, [...part.home, ...part.away], "BASIC_L1", null);
       uploaded.push(
         await deps.dupr.uploadMatch({
           // DUPR never accepts the same identifier twice, so each submission gets its own. Retries of one submission share it.
           externalId: `${part.id}@${Date.parse(m.duprSubmittedAt ?? "") || 0}`,
           eventName: ev.name,
-          playedAt: m.scheduledAt ?? deps.now().toISOString(),
+          // Scores entered before the app asked for the date fall back to the day they were due.
+          playedOn: m.playedOn ?? m.scheduledAt?.slice(0, 10) ?? localDate(deps.now(), zoneFor(ev.state)),
+          clubId: ev.duprClubId ?? null,
           location: [ev.venue, ev.city, ev.state].filter(Boolean).join(", "),
           format: part.singles ? "singles" : "doubles",
           teamA: { duprIds: a, games: part.games.map((g) => g.us) },
@@ -173,6 +180,8 @@ export async function submitToDupr(deps: Deps, ev: PickleHeatEvent, userId: stri
   } else {
     chosen = all.filter((m) => m.status === "confirmed" && (m.duprStatus === "ready" || m.duprStatus === "failed") && (!pick.roundId || m.roundId === pick.roundId));
   }
+  // DUPR: whoever sends a club match must be that club's director or organizer at that moment.
+  if (ev.duprClubId && chosen.length) await requireClubRole(deps, userId, ev.duprClubId);
   const now = deps.now().toISOString();
   const out: Match[] = [];
   for (const m of chosen) out.push(await upload(deps, ev, { ...m, duprSubmittedBy: userId, duprSubmittedAt: m.duprStatus === "failed" && m.duprSubmittedAt ? m.duprSubmittedAt : now }));

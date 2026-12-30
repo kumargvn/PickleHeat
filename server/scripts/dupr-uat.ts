@@ -2,6 +2,7 @@
 //   bun run dupr:uat JMQ25O,4ENDVG,90ZK4K,G7Q40M 5651742373
 // Creates a few matches between the test players and deletes every one of them, even after a failure.
 import { DuprHttpProvider } from "../src/adapters/dupr";
+import { localDate } from "../src/domain/localDate";
 import type { DuprMatchUpload } from "../src/ports";
 
 const players = (process.argv[2] ?? "").split(",").map((s) => s.trim()).filter(Boolean);
@@ -13,14 +14,14 @@ if (players.length !== 4) throw new Error("Give four DUPR IDs, separated by comm
 
 const keys = { env: "uat" as const, clientKey: DUPR_CLIENT_KEY.trim(), clientSecret: DUPR_CLIENT_SECRET.trim() };
 const partner = new DuprHttpProvider(keys);
-const club = new DuprHttpProvider({ ...keys, clubId });
 const raw = (path: string, method: string, body?: unknown): Promise<any> => (partner as any).partnerCall(path, method, body);
 
 const run = Date.now();
-const today = new Date().toISOString();
+const today = localDate(new Date(), "America/Chicago");
 const [a, b, c, d] = players as [string, string, string, string];
 const doubles = (tag: string): DuprMatchUpload => ({
-  externalId: `uat-${run}-${tag}`, eventName: "PickleHeat UAT test", playedAt: today, location: "Leander, TX", format: "doubles",
+  clubId: tag.startsWith("club") ? clubId : null,
+  externalId: `uat-${run}-${tag}`, eventName: "PickleHeat UAT test", playedOn: today, location: "Leander, TX", format: "doubles",
   teamA: { duprIds: [a, b], games: [11, 9, 11] }, teamB: { duprIds: [c, d], games: [7, 11, 8] },
 });
 const singles = (tag: string): DuprMatchUpload => ({ ...doubles(tag), format: "singles", teamA: { duprIds: [a], games: [11] }, teamB: { duprIds: [c], games: [6] } });
@@ -60,7 +61,7 @@ for (const id of players) {
   });
 }
 
-for (const [label, p] of [["partner", partner], ...(clubId ? [["club", club]] : [])] as [string, DuprHttpProvider][]) {
+for (const [label, p] of [["partner", partner], ...(clubId ? [["club", partner]] : [])] as [string, DuprHttpProvider][]) {
   let id = "";
   await step(`${label} doubles: send`, async () => void (id = await create(p, doubles(`${label}-d`))));
   if (id) {
@@ -81,7 +82,11 @@ await step("history reads the matches back", async () => {
   const n = (found.results ?? found.result?.results ?? []).length;
   return `${n} found by search, ${history.length} usable for form`;
 });
-await step("rating updates: subscribe a player", () => partner.subscribePlayer(a));
+await step("rating updates: subscribe, unsubscribe, subscribe again", async () => {
+  await partner.subscribePlayer(a);
+  await partner.unsubscribePlayer(a);
+  await partner.subscribePlayer(a);
+});
 await step("clean up: delete every test match", async () => {
   const n = open.size;
   const errors: string[] = [];

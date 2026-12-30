@@ -28,6 +28,9 @@
     "currency": "usd",
     "requireDuprVerified": true,
     "submitToDupr": true,
+    "duprPlusOnly": false,
+    "duprClubId": null,
+    "duprClubName": null,
     "status": "open",
     "ladder": [],
     "createdAt": "2026-11-07T15:04:27.000Z"
@@ -67,6 +70,9 @@
     "currency": "usd",
     "requireDuprVerified": true,
     "submitToDupr": true,
+    "duprPlusOnly": false,
+    "duprClubId": null,
+    "duprClubName": null,
     "status": "open",
     "ladder": [],
     "createdAt": "2026-11-07T15:04:13.000Z"
@@ -106,6 +112,9 @@
     "currency": "usd",
     "requireDuprVerified": true,
     "submitToDupr": true,
+    "duprPlusOnly": false,
+    "duprClubId": null,
+    "duprClubName": null,
     "status": "open",
     "ladder": [],
     "createdAt": "2026-11-07T15:04:35.000Z"

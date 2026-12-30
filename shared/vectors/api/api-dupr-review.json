@@ -51,6 +51,7 @@
     "duprMatchId": null,
     "duprSyncedAt": null,
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "ready",
     "duprSubmittedBy": null,
     "duprSubmittedAt": null
@@ -103,6 +104,7 @@
     "duprMatchId": null,
     "duprSyncedAt": null,
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "ready",
     "duprSubmittedBy": null,
     "duprSubmittedAt": null
@@ -155,6 +157,7 @@
     "duprMatchId": null,
     "duprSyncedAt": null,
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "ready",
     "duprSubmittedBy": null,
     "duprSubmittedAt": null
@@ -207,6 +210,7 @@
     "duprMatchId": null,
     "duprSyncedAt": null,
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "ready",
     "duprSubmittedBy": null,
     "duprSubmittedAt": null
@@ -259,6 +263,7 @@
     "duprMatchId": null,
     "duprSyncedAt": null,
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "ready",
     "duprSubmittedBy": null,
     "duprSubmittedAt": null
@@ -311,6 +316,7 @@
     "duprMatchId": "mock-match-id00005-r1-g1-m1@1794063666000",
     "duprSyncedAt": "2026-11-07T15:01:06.000Z",
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "submitted",
     "duprSubmittedBy": "u-chen",
     "duprSubmittedAt": "2026-11-07T15:01:06.000Z"
@@ -363,6 +369,7 @@
     "duprMatchId": "mock-match-id00005-r1-g1-m2@1794063666000",
     "duprSyncedAt": "2026-11-07T15:01:06.000Z",
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "submitted",
     "duprSubmittedBy": "u-chen",
     "duprSubmittedAt": "2026-11-07T15:01:06.000Z"
@@ -415,6 +422,7 @@
     "duprMatchId": "mock-match-id00005-r1-g1-m3@1794063666000",
     "duprSyncedAt": "2026-11-07T15:01:06.000Z",
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "submitted",
     "duprSubmittedBy": "u-chen",
     "duprSubmittedAt": "2026-11-07T15:01:06.000Z"
@@ -467,6 +475,7 @@
     "duprMatchId": "mock-match-id00005-r1-g2-m1@1794063666000",
     "duprSyncedAt": "2026-11-07T15:01:06.000Z",
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "submitted",
     "duprSubmittedBy": "u-chen",
     "duprSubmittedAt": "2026-11-07T15:01:06.000Z"
@@ -519,6 +528,7 @@
     "duprMatchId": "mock-match-id00005-r1-g2-m2@1794063666000",
     "duprSyncedAt": "2026-11-07T15:01:06.000Z",
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "submitted",
     "duprSubmittedBy": "u-chen",
     "duprSubmittedAt": "2026-11-07T15:01:06.000Z"
@@ -571,6 +581,7 @@
     "duprMatchId": "mock-match-id00005-r1-g2-m3@1794063666000",
     "duprSyncedAt": "2026-11-07T15:01:06.000Z",
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "submitted",
     "duprSubmittedBy": "u-chen",
     "duprSubmittedAt": "2026-11-07T15:01:06.000Z"
@@ -623,6 +634,7 @@
     "duprMatchId": "mock-match-id00005-r1-g3-m1@1794063666000",
     "duprSyncedAt": "2026-11-07T15:01:06.000Z",
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "submitted",
     "duprSubmittedBy": "u-chen",
     "duprSubmittedAt": "2026-11-07T15:01:06.000Z"
@@ -675,6 +687,7 @@
     "duprMatchId": "mock-match-id00005-r1-g3-m2@1794063666000",
     "duprSyncedAt": "2026-11-07T15:01:06.000Z",
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "submitted",
     "duprSubmittedBy": "u-chen",
     "duprSubmittedAt": "2026-11-07T15:01:06.000Z"
@@ -727,6 +740,7 @@
     "duprMatchId": "mock-match-id00005-r1-g3-m3@1794063666000",
     "duprSyncedAt": "2026-11-07T15:01:06.000Z",
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "submitted",
     "duprSubmittedBy": "u-chen",
     "duprSubmittedAt": "2026-11-07T15:01:06.000Z"
@@ -779,6 +793,7 @@
     "duprMatchId": "mock-match-id00005-r1-g4-m1@1794063666000",
     "duprSyncedAt": "2026-11-07T15:01:06.000Z",
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "submitted",
     "duprSubmittedBy": "u-chen",
     "duprSubmittedAt": "2026-11-07T15:01:06.000Z"
@@ -831,6 +846,7 @@
     "duprMatchId": "mock-match-id00005-r1-g4-m2@1794063666000",
     "duprSyncedAt": "2026-11-07T15:01:06.000Z",
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "submitted",
     "duprSubmittedBy": "u-chen",
     "duprSubmittedAt": "2026-11-07T15:01:06.000Z"
@@ -883,6 +899,7 @@
     "duprMatchId": "mock-match-id00005-r1-g4-m3@1794063666000",
     "duprSyncedAt": "2026-11-07T15:01:06.000Z",
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "submitted",
     "duprSubmittedBy": "u-chen",
     "duprSubmittedAt": "2026-11-07T15:01:06.000Z"
@@ -935,6 +952,7 @@
     "duprMatchId": "mock-match-id00005-r1-g5-m1@1794063666000",
     "duprSyncedAt": "2026-11-07T15:01:06.000Z",
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "submitted",
     "duprSubmittedBy": "u-chen",
     "duprSubmittedAt": "2026-11-07T15:01:06.000Z"
@@ -987,6 +1005,7 @@
     "duprMatchId": "mock-match-id00005-r1-g5-m2@1794063666000",
     "duprSyncedAt": "2026-11-07T15:01:06.000Z",
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "submitted",
     "duprSubmittedBy": "u-chen",
     "duprSubmittedAt": "2026-11-07T15:01:06.000Z"
@@ -1039,6 +1058,7 @@
     "duprMatchId": "mock-match-id00005-r1-g5-m3@1794063666000",
     "duprSyncedAt": "2026-11-07T15:01:06.000Z",
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "submitted",
     "duprSubmittedBy": "u-chen",
     "duprSubmittedAt": "2026-11-07T15:01:06.000Z"
@@ -1091,6 +1111,7 @@
     "duprMatchId": "mock-match-id00005-r1-g6-m1@1794063666000",
     "duprSyncedAt": "2026-11-07T15:04:52.000Z",
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "submitted",
     "duprSubmittedBy": "u-chen",
     "duprSubmittedAt": "2026-11-07T15:01:06.000Z"
@@ -1143,6 +1164,7 @@
     "duprMatchId": "mock-match-id00005-r1-g6-m2@1794063666000",
     "duprSyncedAt": "2026-11-07T15:04:52.000Z",
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "submitted",
     "duprSubmittedBy": "u-chen",
     "duprSubmittedAt": "2026-11-07T15:01:06.000Z"
@@ -1195,6 +1217,7 @@
     "duprMatchId": "mock-match-id00005-r1-g6-m3@1794063666000",
     "duprSyncedAt": "2026-11-07T15:04:52.000Z",
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "submitted",
     "duprSubmittedBy": "u-chen",
     "duprSubmittedAt": "2026-11-07T15:01:06.000Z"
@@ -1247,6 +1270,7 @@
     "duprMatchId": "mock-match-id00005-r2-g1-m1@1794063726000",
     "duprSyncedAt": "2026-11-07T15:02:06.000Z",
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "submitted",
     "duprSubmittedBy": "u-chen",
     "duprSubmittedAt": "2026-11-07T15:02:06.000Z"
@@ -1299,6 +1323,7 @@
     "duprMatchId": "mock-match-id00005-r2-g1-m2@1794063726000",
     "duprSyncedAt": "2026-11-07T15:02:06.000Z",
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "submitted",
     "duprSubmittedBy": "u-chen",
     "duprSubmittedAt": "2026-11-07T15:02:06.000Z"
@@ -1351,6 +1376,7 @@
     "duprMatchId": "mock-match-id00005-r2-g1-m3@1794063726000",
     "duprSyncedAt": "2026-11-07T15:02:06.000Z",
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "submitted",
     "duprSubmittedBy": "u-chen",
     "duprSubmittedAt": "2026-11-07T15:02:06.000Z"
@@ -1403,6 +1429,7 @@
     "duprMatchId": "mock-match-id00005-r2-g2-m1@1794063726000",
     "duprSyncedAt": "2026-11-07T15:02:06.000Z",
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "submitted",
     "duprSubmittedBy": "u-chen",
     "duprSubmittedAt": "2026-11-07T15:02:06.000Z"
@@ -1455,6 +1482,7 @@
     "duprMatchId": "mock-match-id00005-r2-g2-m2@1794063726000",
     "duprSyncedAt": "2026-11-07T15:02:06.000Z",
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "submitted",
     "duprSubmittedBy": "u-chen",
     "duprSubmittedAt": "2026-11-07T15:02:06.000Z"
@@ -1507,6 +1535,7 @@
     "duprMatchId": "mock-match-id00005-r2-g2-m3@1794063726000",
     "duprSyncedAt": "2026-11-07T15:02:06.000Z",
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "submitted",
     "duprSubmittedBy": "u-chen",
     "duprSubmittedAt": "2026-11-07T15:02:06.000Z"
@@ -1559,6 +1588,7 @@
     "duprMatchId": "mock-match-id00005-r2-g3-m1@1794063726000",
     "duprSyncedAt": "2026-11-07T15:02:06.000Z",
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "submitted",
     "duprSubmittedBy": "u-chen",
     "duprSubmittedAt": "2026-11-07T15:02:06.000Z"
@@ -1611,6 +1641,7 @@
     "duprMatchId": "mock-match-id00005-r2-g3-m2@1794063726000",
     "duprSyncedAt": "2026-11-07T15:02:06.000Z",
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "submitted",
     "duprSubmittedBy": "u-chen",
     "duprSubmittedAt": "2026-11-07T15:02:06.000Z"
@@ -1663,6 +1694,7 @@
     "duprMatchId": "mock-match-id00005-r2-g3-m3@1794063726000",
     "duprSyncedAt": "2026-11-07T15:02:06.000Z",
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "submitted",
     "duprSubmittedBy": "u-chen",
     "duprSubmittedAt": "2026-11-07T15:02:06.000Z"
@@ -1715,6 +1747,7 @@
     "duprMatchId": "mock-match-id00005-r2-g4-m1@1794063726000",
     "duprSyncedAt": "2026-11-07T15:02:06.000Z",
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "submitted",
     "duprSubmittedBy": "u-chen",
     "duprSubmittedAt": "2026-11-07T15:02:06.000Z"
@@ -1767,6 +1800,7 @@
     "duprMatchId": "mock-match-id00005-r2-g4-m2@1794063726000",
     "duprSyncedAt": "2026-11-07T15:02:06.000Z",
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "submitted",
     "duprSubmittedBy": "u-chen",
     "duprSubmittedAt": "2026-11-07T15:02:06.000Z"
@@ -1819,6 +1853,7 @@
     "duprMatchId": "mock-match-id00005-r2-g4-m3@1794063726000",
     "duprSyncedAt": "2026-11-07T15:02:06.000Z",
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "submitted",
     "duprSubmittedBy": "u-chen",
     "duprSubmittedAt": "2026-11-07T15:02:06.000Z"
@@ -1871,6 +1906,7 @@
     "duprMatchId": "mock-match-id00005-r2-g5-m1@1794063726000",
     "duprSyncedAt": "2026-11-07T15:04:52.000Z",
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "submitted",
     "duprSubmittedBy": "u-chen",
     "duprSubmittedAt": "2026-11-07T15:02:06.000Z"
@@ -1923,6 +1959,7 @@
     "duprMatchId": "mock-match-id00005-r2-g5-m2@1794063726000",
     "duprSyncedAt": "2026-11-07T15:04:52.000Z",
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "submitted",
     "duprSubmittedBy": "u-chen",
     "duprSubmittedAt": "2026-11-07T15:02:06.000Z"
@@ -1975,6 +2012,7 @@
     "duprMatchId": "mock-match-id00005-r2-g5-m3@1794063726000",
     "duprSyncedAt": "2026-11-07T15:04:52.000Z",
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "submitted",
     "duprSubmittedBy": "u-chen",
     "duprSubmittedAt": "2026-11-07T15:02:06.000Z"
@@ -2027,6 +2065,7 @@
     "duprMatchId": "mock-match-id00005-r2-g6-m1@1794063726000",
     "duprSyncedAt": "2026-11-07T15:02:06.000Z",
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "submitted",
     "duprSubmittedBy": "u-chen",
     "duprSubmittedAt": "2026-11-07T15:02:06.000Z"
@@ -2079,6 +2118,7 @@
     "duprMatchId": "mock-match-id00005-r2-g6-m2@1794063726000",
     "duprSyncedAt": "2026-11-07T15:02:06.000Z",
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "submitted",
     "duprSubmittedBy": "u-chen",
     "duprSubmittedAt": "2026-11-07T15:02:06.000Z"
@@ -2131,6 +2171,7 @@
     "duprMatchId": "mock-match-id00005-r2-g6-m3@1794063726000",
     "duprSyncedAt": "2026-11-07T15:02:06.000Z",
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "submitted",
     "duprSubmittedBy": "u-chen",
     "duprSubmittedAt": "2026-11-07T15:02:06.000Z"
@@ -2183,6 +2224,7 @@
     "duprMatchId": "mock-match-id00005-r3-g1-m1@1794063786000",
     "duprSyncedAt": "2026-11-07T15:03:06.000Z",
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "submitted",
     "duprSubmittedBy": "u-chen",
     "duprSubmittedAt": "2026-11-07T15:03:06.000Z"
@@ -2235,6 +2277,7 @@
     "duprMatchId": "mock-match-id00005-r3-g1-m2@1794063786000",
     "duprSyncedAt": "2026-11-07T15:03:06.000Z",
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "submitted",
     "duprSubmittedBy": "u-chen",
     "duprSubmittedAt": "2026-11-07T15:03:06.000Z"
@@ -2287,6 +2330,7 @@
     "duprMatchId": "mock-match-id00005-r3-g1-m3@1794063786000",
     "duprSyncedAt": "2026-11-07T15:03:06.000Z",
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "submitted",
     "duprSubmittedBy": "u-chen",
     "duprSubmittedAt": "2026-11-07T15:03:06.000Z"
@@ -2339,6 +2383,7 @@
     "duprMatchId": "mock-match-id00005-r3-g2-m1@1794063786000",
     "duprSyncedAt": "2026-11-07T15:03:06.000Z",
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "submitted",
     "duprSubmittedBy": "u-chen",
     "duprSubmittedAt": "2026-11-07T15:03:06.000Z"
@@ -2391,6 +2436,7 @@
     "duprMatchId": "mock-match-id00005-r3-g2-m2@1794063786000",
     "duprSyncedAt": "2026-11-07T15:03:06.000Z",
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "submitted",
     "duprSubmittedBy": "u-chen",
     "duprSubmittedAt": "2026-11-07T15:03:06.000Z"
@@ -2443,6 +2489,7 @@
     "duprMatchId": "mock-match-id00005-r3-g2-m3@1794063786000",
     "duprSyncedAt": "2026-11-07T15:03:06.000Z",
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "submitted",
     "duprSubmittedBy": "u-chen",
     "duprSubmittedAt": "2026-11-07T15:03:06.000Z"
@@ -2495,6 +2542,7 @@
     "duprMatchId": "mock-match-id00005-r3-g3-m1@1794063786000",
     "duprSyncedAt": "2026-11-07T15:03:06.000Z",
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "submitted",
     "duprSubmittedBy": "u-chen",
     "duprSubmittedAt": "2026-11-07T15:03:06.000Z"
@@ -2547,6 +2595,7 @@
     "duprMatchId": "mock-match-id00005-r3-g3-m2@1794063786000",
     "duprSyncedAt": "2026-11-07T15:03:06.000Z",
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "submitted",
     "duprSubmittedBy": "u-chen",
     "duprSubmittedAt": "2026-11-07T15:03:06.000Z"
@@ -2599,6 +2648,7 @@
     "duprMatchId": "mock-match-id00005-r3-g3-m3@1794063786000",
     "duprSyncedAt": "2026-11-07T15:03:06.000Z",
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "submitted",
     "duprSubmittedBy": "u-chen",
     "duprSubmittedAt": "2026-11-07T15:03:06.000Z"
@@ -2651,6 +2701,7 @@
     "duprMatchId": "mock-match-id00005-r3-g4-m1@1794063786000",
     "duprSyncedAt": "2026-11-07T15:04:52.000Z",
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "submitted",
     "duprSubmittedBy": "u-chen",
     "duprSubmittedAt": "2026-11-07T15:03:06.000Z"
@@ -2703,6 +2754,7 @@
     "duprMatchId": "mock-match-id00005-r3-g4-m2@1794063786000",
     "duprSyncedAt": "2026-11-07T15:04:52.000Z",
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "submitted",
     "duprSubmittedBy": "u-chen",
     "duprSubmittedAt": "2026-11-07T15:03:06.000Z"
@@ -2755,6 +2807,7 @@
     "duprMatchId": "mock-match-id00005-r3-g4-m3@1794063786000",
     "duprSyncedAt": "2026-11-07T15:04:52.000Z",
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "submitted",
     "duprSubmittedBy": "u-chen",
     "duprSubmittedAt": "2026-11-07T15:03:06.000Z"
@@ -2807,6 +2860,7 @@
     "duprMatchId": "mock-match-id00005-r3-g5-m1@1794063786000",
     "duprSyncedAt": "2026-11-07T15:03:06.000Z",
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "submitted",
     "duprSubmittedBy": "u-chen",
     "duprSubmittedAt": "2026-11-07T15:03:06.000Z"
@@ -2859,6 +2913,7 @@
     "duprMatchId": "mock-match-id00005-r3-g5-m2@1794063786000",
     "duprSyncedAt": "2026-11-07T15:03:06.000Z",
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "submitted",
     "duprSubmittedBy": "u-chen",
     "duprSubmittedAt": "2026-11-07T15:03:06.000Z"
@@ -2911,6 +2966,7 @@
     "duprMatchId": "mock-match-id00005-r3-g5-m3@1794063786000",
     "duprSyncedAt": "2026-11-07T15:03:06.000Z",
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "submitted",
     "duprSubmittedBy": "u-chen",
     "duprSubmittedAt": "2026-11-07T15:03:06.000Z"
@@ -2963,6 +3019,7 @@
     "duprMatchId": "mock-match-id00005-r3-g6-m1@1794063786000",
     "duprSyncedAt": "2026-11-07T15:03:06.000Z",
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "submitted",
     "duprSubmittedBy": "u-chen",
     "duprSubmittedAt": "2026-11-07T15:03:06.000Z"
@@ -3015,6 +3072,7 @@
     "duprMatchId": "mock-match-id00005-r3-g6-m2@1794063786000",
     "duprSyncedAt": "2026-11-07T15:03:06.000Z",
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "submitted",
     "duprSubmittedBy": "u-chen",
     "duprSubmittedAt": "2026-11-07T15:03:06.000Z"
@@ -3067,6 +3125,7 @@
     "duprMatchId": "mock-match-id00005-r3-g6-m3@1794063786000",
     "duprSyncedAt": "2026-11-07T15:03:06.000Z",
     "duprError": null,
+    "playedOn": "2026-11-07",
     "duprStatus": "submitted",
     "duprSubmittedBy": "u-chen",
     "duprSubmittedAt": "2026-11-07T15:03:06.000Z"

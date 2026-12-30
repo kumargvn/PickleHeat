@@ -72,6 +72,16 @@ export interface DuprLink extends Doc {
   ratingUpdatedAt: string | null;
   matchesSyncedAt: string | null;
   linkedAt: string;
+  /** DUPR tournament entitlements (BASIC_L1, PREMIUM_L1…) and when we asked. Good for 24 hours at most. */
+  entitlements?: string[];
+  entitlementsAt?: string | null;
+}
+
+/** A DUPR club membership. Only DIRECTOR and ORGANIZER may send matches for the club. */
+export interface DuprClub {
+  clubId: string;
+  name: string;
+  role: string;
 }
 
 /** id = userId */
@@ -147,6 +157,11 @@ export interface PickleHeatEvent extends Doc {
   currency: string;
   requireDuprVerified: boolean;
   submitToDupr: boolean;
+  /** Only DUPR+ members (PREMIUM_L1) can enter. */
+  duprPlusOnly?: boolean;
+  /** Results go to DUPR as this DUPR club's matches. */
+  duprClubId?: string | null;
+  duprClubName?: string | null;
   status: EventStatus;
   /** Flex ladder: current order of players, best first. */
   ladder: string[];
@@ -252,6 +267,8 @@ export interface Match extends Doc {
   winnerTo: Slot | null;
   loserTo: Slot | null;
   scheduledAt: string | null;
+  /** The day it was played (YYYY-MM-DD, local to the court). Set with the score; DUPR gets this date. */
+  playedOn?: string | null;
   court: string | null;
   /** Games from the home side's point of view. */
   games: GameScore[];
@@ -443,7 +460,10 @@ export interface DuprMatchUpload {
   /** Our id; DUPR echoes it back so retries are safe. */
   externalId: string;
   eventName: string;
-  playedAt: string;
+  /** YYYY-MM-DD, the day it was played. */
+  playedOn: string;
+  /** Send as this DUPR club's match. The caller has checked the submitter's role. */
+  clubId?: string | null;
   location: string;
   format: "singles" | "doubles";
   teamA: { duprIds: string[]; games: number[] };
@@ -470,6 +490,12 @@ export interface RatingProvider {
   registerWebhook(webhookUrl: string): Promise<void>;
   /** Ask DUPR to send this connected player's rating changes to the webhook. */
   subscribePlayer(duprId: string): Promise<void>;
+  unsubscribePlayer(duprId: string): Promise<void>;
+  /** What the player may do in rated play, e.g. BASIC_L1, PREMIUM_L1. */
+  entitlements(accessToken: string): Promise<string[]>;
+  clubs(accessToken: string): Promise<DuprClub[]>;
+  /** Anyone can call a public webhook, so check with DUPR and return what it says now. */
+  confirmRating(update: RatingUpdate): Promise<RatingUpdate>;
   parseWebhook(body: unknown): RatingUpdate[] | null;
 }
 

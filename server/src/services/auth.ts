@@ -1,5 +1,6 @@
 // Accounts: Sign in with Apple, Sign in with Google, email + password, sessions, and app → web handoff links.
 
+import { forgetDupr } from "./duprAccess";
 import { checkPassword, hashPassword, signJwt, verifyJwt } from "../adapters/crypto";
 import { db } from "../db";
 import { HttpError } from "../http";
@@ -221,8 +222,7 @@ export async function deleteAccount(deps: Deps, userId: string): Promise<void> {
   const d = db(deps);
   const u = await d.users.get(userId);
   if (u?.email) await d.credentials.delete(u.email.toLowerCase());
-  await d.dupr.delete(userId);
-  await d.history.delete(userId);
+  await forgetDupr(deps, userId);
   await d.payouts.delete(userId);
   for (const m of await d.members.find({ userId })) await d.members.delete(m.id);
   for (const n of await d.notifications.find({ userId })) await d.notifications.delete(n.id);
