@@ -89,10 +89,34 @@ await step("rating updates: subscribe, unsubscribe, subscribe again", async () =
 });
 await step("clean up: delete every test match", async () => {
   const n = open.size;
-  const errors: string[] = [];
-  for (const id of [...open.keys()]) await remove(id).catch((e) => errors.push((e as Error).message));
-  if (errors.length) throw new Error(`${errors.length} left on DUPR: ${errors.join(" | ")}`);
+  let last: string[] = [];
+  // DUPR sometimes times out on a delete, so try a few times.
+  for (let round = 0; round < 4 && open.size; round++) {
+    if (round) await new Promise((r) => setTimeout(r, 5_000));
+    last = [];
+    for (const id of [...open.keys()]) await remove(id).catch((e) => last.push((e as Error).message));
+  }
+  if (open.size) throw new Error(`${open.size} not confirmed deleted: ${last.join(" | ")}`);
   return `${n} deleted`;
+});
+await step("no test matches left from any run", async () => {
+  const left = new Map<string, any>();
+  const day = 86_400;
+  for (const id of players) {
+    const found = await raw("/match/history/search", "POST", { duprId: id, eventFormat: ["SINGLES", "DOUBLES"], startDate: Math.floor(run / 1000) - 7 * day, endDate: Math.floor(run / 1000) + day, limit: 25, offset: 0 });
+    for (const e of found.results ?? found.result?.results ?? []) left.set(String(e.matchId), e);
+  }
+  const notes: string[] = [];
+  for (const [matchId, e] of left) {
+    const full = (await raw(`/match/v1.0/${matchId}`, "GET")).result ?? {};
+    const identifier = String(full.identifier ?? full.clientIdentifier ?? e.identifier ?? "");
+    const event = String(full.eventName ?? full.league ?? full.event ?? "");
+    const matchCode = String(full.matchCode ?? e.matchCode ?? matchId);
+    if (!identifier.startsWith("uat-")) { notes.push(`kept ${matchId} "${event}" (identifier "${identifier}", fields ${Object.keys({ ...e, ...full }).join(",")})`); continue; }
+    notes.push(await raw("/match/v1.0/delete", "DELETE", { matchCode, identifier }).then(() => `deleted ${identifier}`, (x) => `could not delete ${identifier}: ${(x as Error).message}`));
+  }
+  if (notes.some((n) => !n.startsWith("deleted"))) throw new Error(notes.join(" | "));
+  return notes.join(", ") || "none";
 });
 
 console.log(failed ? `\n${failed} step(s) failed` : "\nAll steps passed");
