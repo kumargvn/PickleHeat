@@ -78,7 +78,7 @@ test("entitlements: a list of subscriptions or a single one", async () => {
 test("club memberships, with or without a wrapper", async () => {
   const list = [{ clubId: 5651742373, clubName: "Test", role: "DIRECTOR" }];
   const want = [{ clubId: "5651742373", name: "Test", role: "DIRECTOR" }];
-  for (const body of [list, { results: list }, { status: "SUCCESS", result: list }]) expect(await setup({ [`GET ${U}/user/club/membership`]: body }).dupr.clubs("t")).toEqual(want);
+  for (const body of [list, { results: list }, { status: "SUCCESS", result: list }, { result: { hits: [{ club: { id: 5651742373, name: "Test" }, roles: ["PLAYER", "DIRECTOR"] }] } }]) expect(await setup({ [`GET ${U}/user/club/membership`]: body }).dupr.clubs("t")).toEqual(want);
 });
 
 test("a webhook's numbers are never trusted: DUPR is asked", async () => {

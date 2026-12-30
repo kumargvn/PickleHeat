@@ -217,7 +217,7 @@ async function joinPage(parts) {
       <h1>${esc(e.name)}</h1>
       <span class="small muted">${esc(e.clubName ? `${e.clubName} · run by ${e.organizerName}` : `Run by ${e.organizerName}`)}</span>
       <div class="small stack" style="gap:2px">
-        <span>📅 ${pretty(e.startDate)}${e.kind === "league" && e.weeks ? ` · ${e.weeks} rounds, every ${e.roundDays} days` : e.endDate && e.endDate !== e.startDate ? ` – ${pretty(e.endDate)}` : ""}</span>
+        <span>📅 ${pretty(e.startDate)}${e.kind === "league" && e.weeks ? ` · ${e.weeks === 1 ? "1 round" : `${e.weeks} rounds, every ${e.roundDays} days`}` : e.endDate && e.endDate !== e.startDate ? ` – ${pretty(e.endDate)}` : ""}</span>
         ${e.venue || e.city ? `<span>📍 ${esc([e.venue, e.city].filter(Boolean).join(" · "))}${e.state ? ", " + esc(e.state) : ""}</span>` : ""}
         <span>📈 DUPR ${range(e)} · ${FORMAT[e.format]}</span>
         <span>👥 ${e.entryCount}/${e.capacity} ${solo ? "players" : "teams"}${full ? " · waitlist open" : ""}</span>
@@ -416,7 +416,7 @@ function firstSteps(live) {
   return `<section class="card stack steps"><div class="row between"><h2>First steps</h2><b class="small muted">${done} of ${steps.length} done</b></div>
     <div class="meter" role="img" aria-label="${done} of ${steps.length} steps done"><i style="width:${(done / steps.length) * 100}%;background:var(--lime)"></i></div>
     <ol>${steps.map(([ok, title, text, href], i) => {
-      const inner = `<span class="check ${ok ? "ok" : ""}" aria-hidden="true">${ok ? "✓" : i + 1}</span><span><b>${title}</b><span class="small muted">${text}</span></span>`;
+      const inner = `<span class="step-dot ${ok ? "ok" : ""}" aria-hidden="true">${ok ? "✓" : i + 1}</span><span><b>${title}</b><span class="small muted">${text}</span></span>`;
       const cls = `row ${ok ? "done" : i === next ? "next" : ""}`;
       if (ok || !href) return `<li class="${cls}">${inner}</li>`;
       return href === "jump" ? `<li><button class="${cls}" data-act="jump" data-form-open="1" data-id="${esc(state.live.items[0].match.id)}">${inner}</button></li>` : `<li><a class="${cls}" href="${href}">${inner}</a></li>`;
@@ -663,7 +663,7 @@ async function eventPage(id, sub) {
       <h1>${esc(e.name)}</h1>
       ${d.club ? `<a href="#/clubs/${esc(d.club.id)}" style="color:var(--sky)"><b>🏠 ${esc(d.club.name)}</b></a>` : ""}
       <div class="small stack" style="gap:2px">
-        <span>📅 ${pretty(e.startDate)}${e.kind === "league" && e.weeks ? ` · ${e.weeks} rounds, every ${e.roundDays} days` : e.endDate && e.endDate !== e.startDate ? ` – ${pretty(e.endDate)}` : ""}</span>
+        <span>📅 ${pretty(e.startDate)}${e.kind === "league" && e.weeks ? ` · ${e.weeks === 1 ? "1 round" : `${e.weeks} rounds, every ${e.roundDays} days`}` : e.endDate && e.endDate !== e.startDate ? ` – ${pretty(e.endDate)}` : ""}</span>
         ${e.venue || e.city ? `<span>📍 ${esc([e.venue, e.city].filter(Boolean).join(" · "))}${e.state ? ", " + esc(e.state) : ""}</span>` : ""}
         <span>📈 DUPR ${range(e)} · ${FORMAT[e.format]}</span>
         <span>👥 ${d.entries.length}/${e.capacity} ${teamSize(e) === 1 ? "players" : "teams"}${d.waitlist.length ? ` · ${d.waitlist.length} waitlist` : ""}</span>
@@ -994,10 +994,11 @@ async function create(parts, params) {
     ${state.me.payouts.ready ? `<p class="small" style="color:var(--lime)">✓ Entry fees go to your payout account.</p>` : `<p class="small muted">Charging a fee? <a href="#/payouts">Set up payouts</a> first so the money reaches you.</p>`}
     <label class="check"><input type="checkbox" name="openNow" checked> Open registration now</label>
     <button class="btn block" type="submit">Create</button></form>`;
-  // Only clubs where DUPR says this player is a director or organizer. Optional, so problems stay quiet.
-  const mine = await api("GET", "/v1/dupr/clubs").catch(() => null);
+  // Only clubs where DUPR says this player is a director or organizer.
+  const mine = await api("GET", "/v1/dupr/clubs").catch((e) => ({ clubs: [], note: `DUPR clubs: ${e.message}` }));
   const slot = document.getElementById("dupr-club");
-  if (slot && mine?.clubs?.length) slot.innerHTML = `<label>Send results for a DUPR club (optional)<select name="duprClubId"><option value="">No DUPR club</option>${mine.clubs.map((c) => `<option value="${esc(c.clubId)}">${esc(c.name)}</option>`).join("")}</select></label>`;
+  if (slot && !mine.clubs.length && mine.note) slot.innerHTML = `<p class="small muted" style="margin:0">DUPR club: none to choose. ${esc(mine.note)}</p>`;
+  if (slot && mine.clubs.length) slot.innerHTML = `<label>Send results for a DUPR club (optional)<select name="duprClubId"><option value="">No DUPR club</option>${mine.clubs.map((c) => `<option value="${esc(c.clubId)}">${esc(c.name)}</option>`).join("")}</select></label>`;
 }
 
 async function submitCreate(form) {

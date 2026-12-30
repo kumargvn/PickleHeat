@@ -51,14 +51,28 @@ export async function requireEntitlement(deps: Deps, userIds: string[], need: En
 
 /** The DUPR clubs this player may send matches for. */
 export async function manageableClubs(deps: Deps, userId: string): Promise<DuprClub[]> {
+  return (await memberships(deps, userId)).filter((c) => c.role === "DIRECTOR" || c.role === "ORGANIZER");
+}
+
+async function memberships(deps: Deps, userId: string): Promise<DuprClub[]> {
   const link = await db(deps).dupr.get(userId);
   if (!link) return [];
   try {
     const fresh = await ensureFreshToken(deps, link);
-    return (await deps.dupr.clubs(fresh.accessToken)).filter((c) => c.role === "DIRECTOR" || c.role === "ORGANIZER");
+    return await deps.dupr.clubs(fresh.accessToken);
   } catch (e) {
     throw duprError(e, "You need");
   }
+}
+
+/** For the create form: the clubs they can choose, and why there are none. */
+export async function clubChoices(deps: Deps, userId: string): Promise<{ clubs: DuprClub[]; note: string | null }> {
+  const all = await memberships(deps, userId);
+  const clubs = all.filter((c) => c.role === "DIRECTOR" || c.role === "ORGANIZER");
+  const note = clubs.length ? null
+    : all.length ? `DUPR lists you as ${all.map((c) => `${c.role.toLowerCase()} of ${c.name}`).slice(0, 3).join(", ")}. Only directors and organizers can send results for a club.`
+      : "DUPR doesn't list you in any club.";
+  return { clubs, note };
 }
 
 export async function requireClubRole(deps: Deps, userId: string, clubId: string): Promise<DuprClub> {

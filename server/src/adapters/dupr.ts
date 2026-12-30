@@ -85,6 +85,13 @@ function playedMatch(h: any, duprId: string): PlayedMatch | null {
   };
 }
 
+/** Field names and types only, never values: safe to log. */
+export function shapeOf(v: unknown, depth = 0): string {
+  if (Array.isArray(v)) return `[${v.length ? shapeOf(v[0], depth + 1) : ""}]`;
+  if (v && typeof v === "object") return depth > 4 ? "{…}" : `{${Object.entries(v).map(([k, x]) => `${k}:${shapeOf(x, depth + 1)}`).join(",")}}`;
+  return v === null ? "null" : typeof v;
+}
+
 export class DuprHttpProvider implements RatingProvider {
   readonly name = "dupr";
   private partner: { token: string; until: number } | null = null;
@@ -234,9 +241,24 @@ export class DuprHttpProvider implements RatingProvider {
 
   async clubs(accessToken: string): Promise<DuprClub[]> {
     const body = await this.send(HOSTS[this.cfg.env].user, DUPR_PATHS.clubMembership, "GET", { authorization: `Bearer ${accessToken}` });
-    // The spec leaves the wrapper open, so accept a bare list or one inside result(s).
-    const list = [body, body.results, body.result, body.result?.results, body.clubs, body.result?.clubs].find(Array.isArray) as any[] | undefined;
-    return (list ?? []).filter((c) => c?.clubId != null).map((c) => ({ clubId: String(c.clubId), name: String(c.clubName ?? "DUPR club"), role: String(c.role ?? "").toUpperCase() }));
+    // DUPR's spec doesn't say how the list is wrapped, so take every object with a club ID and a role, wherever it sits.
+    const found = new Map<string, DuprClub>();
+    const visit = (v: any, depth: number): void => {
+      if (!v || typeof v !== "object" || depth > 6) return;
+      if (!Array.isArray(v)) {
+        const id = v.clubId ?? v.club?.clubId ?? v.club?.id;
+        const role = [v.role, v.clubRole, v.userRole, ...(Array.isArray(v.roles) ? v.roles : [])].map((r) => String(r?.role ?? r?.name ?? r ?? "").toUpperCase());
+        if (id != null && role.some(Boolean)) {
+          const best = ["DIRECTOR", "ORGANIZER"].find((r) => role.includes(r)) ?? role.find(Boolean)!;
+          found.set(String(id), { clubId: String(id), name: String(v.clubName ?? v.club?.clubName ?? v.club?.name ?? v.name ?? "DUPR club"), role: best });
+          return;
+        }
+      }
+      for (const x of Object.values(v)) visit(x, depth + 1);
+    };
+    visit(body, 0);
+    if (!found.size) console.warn("DUPR listed no clubs; reply shape:", shapeOf(body));
+    return [...found.values()];
   }
 
   async confirmRating(update: RatingUpdate): Promise<RatingUpdate> {
