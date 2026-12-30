@@ -109,7 +109,7 @@ await step("no test matches left from any run", async () => {
   const notes: string[] = [];
   for (const [matchId, e] of left) {
     const full = (await raw(`/match/v1.0/${matchId}`, "GET")).result ?? {};
-    const identifier = String(full.identifier ?? full.clientIdentifier ?? e.identifier ?? "");
+    const identifier = String(full.externalId || e.externalId || full.identifier || "");
     const event = String(full.eventName ?? full.league ?? full.event ?? "");
     const matchCode = String(full.matchCode ?? e.matchCode ?? matchId);
     if (!identifier.startsWith("uat-")) { notes.push(`kept ${matchId} "${event}" (identifier "${identifier}", fields ${Object.keys({ ...e, ...full }).join(",")})`); continue; }
