@@ -427,6 +427,12 @@ struct EventDetailView: View {
                 Spacer(minLength: 12)
                 Text(g.group.playerIds.map { rv.players.first($0) }.joined(separator: ", ")).font(.system(size: 13)).foregroundStyle(Theme.muted).lineLimit(2)
             }
+            if mine, let times = rv.times {
+                HeatTimesView(group: g.group, times: times, players: rv.players, venue: d.event.venue, userID: model.userID) { await loadRound(); await model.loadHome() }
+                    .id("\(g.group.id)-\(g.group.play?.at ?? "")-\(g.group.play?.place ?? "")")
+            } else if let play = g.group.play {
+                Label("\(LocalClock.pretty(play.at)) · \(play.place)", systemImage: "calendar").font(.system(size: 13))
+            }
             if mine || d.isManager {
                 ForEach(g.matches) { m in
                     MatchCard(match: m, players: rv.players, tags: rv.tags[m.id] ?? [], canManage: d.isManager) { await loadRound(); await model.loadHome() }

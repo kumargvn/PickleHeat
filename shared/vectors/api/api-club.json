@@ -390,6 +390,8 @@
     "duprClubId": null,
     "duprClubName": null,
     "status": "in_progress",
+    "listed": false,
+    "previousId": null,
     "ladder": [
      "u-brooks",
      "u-dev",
@@ -427,7 +429,7 @@
   },
   {
    "event": {
-    "id": "id00280",
+    "id": "id00286",
     "organizerId": "u-ana",
     "clubId": "id00001",
     "kind": "league",
@@ -457,8 +459,10 @@
     "duprClubId": null,
     "duprClubName": null,
     "status": "in_progress",
+    "listed": false,
+    "previousId": null,
     "ladder": [],
-    "createdAt": "2026-11-07T15:04:40.000Z"
+    "createdAt": "2026-11-07T15:04:46.000Z"
    },
    "clubName": "Sample Pickleball Club",
    "entryCount": 4,
@@ -499,6 +503,8 @@
     "duprClubId": null,
     "duprClubName": null,
     "status": "open",
+    "listed": true,
+    "previousId": null,
     "ladder": [],
     "createdAt": "2026-11-07T15:04:13.000Z"
    },
@@ -511,7 +517,7 @@
   },
   {
    "event": {
-    "id": "id00275",
+    "id": "id00281",
     "organizerId": "u-ana",
     "clubId": "id00001",
     "kind": "tournament",
@@ -541,8 +547,10 @@
     "duprClubId": null,
     "duprClubName": null,
     "status": "in_progress",
+    "listed": true,
+    "previousId": null,
     "ladder": [],
-    "createdAt": "2026-11-07T15:04:35.000Z"
+    "createdAt": "2026-11-07T15:04:41.000Z"
    },
    "clubName": "Sample Pickleball Club",
    "entryCount": 3,

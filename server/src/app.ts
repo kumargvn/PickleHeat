@@ -2,6 +2,9 @@
 
 import { clubChoices, forgetDupr } from "./services/duprAccess";
 import { ensurePayout, payoutFor, refreshPayout } from "./services/payouts";
+import { createGame, joinGame, leaveGame, listGames, oneGame } from "./services/games";
+import { blockUser, blockedEitherWay, canModerate, removeMessage, reportMessage, unblockUser } from "./services/safety";
+import { setPlay, setTimes } from "./services/heatTimes";
 import { saveSettings, settingsFor } from "./services/paymentSettings";
 import { formScore, insights } from "./domain/form";
 import { recommend } from "./domain/recommend";
@@ -9,17 +12,17 @@ import type { TournamentListing } from "./domain/types";
 import { signJwt, verifyJwt } from "./adapters/crypto";
 import { MockPaymentProvider } from "./adapters/payments";
 import { db } from "./db";
-import { CORS_HEADERS, HttpError, Router, html, json, numIn, oneOf, optNumIn, optStr, readJson, redirect, str } from "./http";
+import { CORS_HEADERS, HttpError, Router, html, isoDate, json, numIn, oneOf, optNumIn, optStr, readJson, redirect, str } from "./http";
 import type { Deps, User } from "./ports";
 import { deleteAccount, forgotPassword, handoffLink, redeemHandoff, resetPassword, sendVerification, session, signInWithApple, signInWithGoogle, signInWithPassword, signUpWithPassword, userFromRequest, verifyEmail } from "./services/auth";
 import { applyRatingWebhook, linkDupr, pullHistory, reviewQueue, submitToDupr, withdrawFromDupr } from "./services/duprSync";
-import { canSeeEvent, createEvent, eventFromBody, FORMATS, generateSchedule, markFailed, markPaid, publishEvent, refundEntry, markPaidDirect, checkEntryPaid, paymentFor, register, requireEvent, startCheckout, withdraw } from "./services/events";
+import { canSeeEvent, createEvent, eventFromBody, FORMATS, generateSchedule, markFailed, markPaid, publishEvent, refundEntry, markPaidDirect, nextSeason, checkEntryPaid, paymentFor, register, requireEvent, startCheckout, withdraw } from "./services/events";
 import { addInvites, parseInviteCsv } from "./services/invites";
 import { acceptSub, cancelSub, closeRound, eventStats, rankings, requestSub, requireRound, roundView, setAttendance, startRound } from "./services/leagues";
 import { confirmScore, deleteResult, reportScore, requireMatch } from "./services/matches";
 import { createClub, joinClub, leaveClub, playerInfo, requireManager, setRole } from "./services/people";
 import { createChat, listNotifications, markRead, messages, myChats, postMessage, react, registerDevice, unregisterDevice } from "./services/social";
-import { cards, clubDetail, discover, eventDetail, liveMatches, meView, myEvents, publicEvent } from "./services/views";
+import { cards, clubDetail, discover, eventDetail, liveMatches, meView, myEvents, publicEvent, publicEvents } from "./services/views";
 import { duprConnectPage, page } from "./web/pages";
 
 interface Ctx {
@@ -112,6 +115,7 @@ export function buildRouter(): Router<Ctx> {
       lat: b.lat !== undefined ? optNumIn(b.lat, "lat", -90, 90) : user.lat,
       lng: b.lng !== undefined ? optNumIn(b.lng, "lng", -180, 180) : user.lng,
       maxDistanceMiles: b.maxDistanceMiles != null ? numIn(b.maxDistanceMiles, "maxDistanceMiles", 5, 1000) : user.maxDistanceMiles,
+      emailUpdates: b.emailUpdates === undefined ? user.emailUpdates : b.emailUpdates === true,
       formats: Array.isArray(b.formats) ? b.formats.map((f: unknown) => oneOf(f, "formats", FORMATS)) : user.formats,
     };
     await db(deps).users.put(updated);
@@ -293,6 +297,9 @@ export function buildRouter(): Router<Ctx> {
     return json({ events: await cards(deps, await myEvents(deps, user), user) });
   });
 
+  // Leagues and tournaments to browse before signing up.
+  r.on("GET", "/v1/public/events", async (_req, { deps }) => json({ events: await publicEvents(deps) }));
+
   // The join link: what someone sees before they have an account. Drafts stay private.
   r.on("GET", "/v1/public/events/:id", async (_req, { deps }, p) => {
     const ev = await requireEvent(deps, p.id);
@@ -329,6 +336,16 @@ export function buildRouter(): Router<Ctx> {
     const ev = await requireEvent(deps, p.id);
     await requireManager(deps, ev, user.id);
     const updated = { ...ev, status: "closed" as const };
+    await db(deps).events.put(updated);
+    return json({ event: updated });
+  });
+
+  // On or off the public page, at any time.
+  r.on("PUT", "/v1/events/:id/listing", async (req, { deps }, p) => {
+    const user = await auth(req, deps);
+    const ev = await requireEvent(deps, p.id);
+    await requireManager(deps, ev, user.id);
+    const updated = { ...ev, listed: (await readJson<{ listed?: unknown }>(req)).listed === true };
     await db(deps).events.put(updated);
     return json({ event: updated });
   });
@@ -395,6 +412,25 @@ export function buildRouter(): Router<Ctx> {
     const round = await startRound(deps, await requireEvent(deps, p.id), user.id);
     return json(await roundView(deps, round, user.id));
   });
+
+  r.on("POST", "/v1/events/:id/next-season", async (req, { deps }, p) => {
+    const user = await auth(req, deps);
+    const ev = await requireEvent(deps, p.id);
+    await requireManager(deps, ev, user.id);
+    return json({ event: await nextSeason(deps, user, ev, isoDate((await readJson<{ startDate?: string }>(req)).startDate, "startDate")) }, 201);
+  });
+
+  r.on("PUT", "/v1/groups/:id/times", async (req, { deps }, p) => {
+    const user = await auth(req, deps);
+    return json({ times: await setTimes(deps, p.id, user.id, (await readJson<{ slots?: unknown }>(req)).slots) });
+  });
+
+  r.on("PUT", "/v1/groups/:id/play", async (req, { deps }, p) => {
+    const user = await auth(req, deps);
+    return json({ group: await setPlay(deps, p.id, user.id, await readJson<Record<string, unknown>>(req)) });
+  });
+
+  r.on("DELETE", "/v1/groups/:id/play", async (req, { deps }, p) => json({ group: await setPlay(deps, p.id, (await auth(req, deps)).id, null) }));
 
   r.on("GET", "/v1/rounds/:id", async (req, { deps }, p) => {
     const user = await auth(req, deps);
@@ -493,6 +529,37 @@ export function buildRouter(): Router<Ctx> {
     return json({ ok: true });
   });
 
+  // ----- open play -----
+  r.on("GET", "/v1/games", async (req, { deps }) => json(await listGames(deps, await auth(req, deps))));
+  r.on("POST", "/v1/games", async (req, { deps }) => {
+    const user = await auth(req, deps);
+    return json({ game: await createGame(deps, user, await readJson<any>(req)) }, 201);
+  });
+  r.on("GET", "/v1/games/:id", async (req, { deps }, p) => json(await oneGame(deps, p.id, (await auth(req, deps)).id)));
+  r.on("POST", "/v1/games/:id/join", async (req, { deps }, p) => json(await joinGame(deps, p.id, await auth(req, deps))));
+  r.on("POST", "/v1/games/:id/leave", async (req, { deps }, p) => json(await leaveGame(deps, p.id, await auth(req, deps))));
+
+  // ----- safety -----
+  r.on("POST", "/v1/blocks", async (req, { deps }) => {
+    const user = await auth(req, deps);
+    await blockUser(deps, user, str((await readJson<{ userId?: string }>(req)).userId, "userId", 80));
+    return json(await meView(deps, user));
+  });
+  r.on("DELETE", "/v1/blocks/:id", async (req, { deps }, p) => {
+    const user = await auth(req, deps);
+    await unblockUser(deps, user.id, p.id);
+    return json(await meView(deps, user));
+  });
+  r.on("POST", "/v1/chats/:id/messages/:mid/report", async (req, { deps }, p) => {
+    const user = await auth(req, deps);
+    await reportMessage(deps, p.id, p.mid, user, await readJson<any>(req));
+    return json({ ok: true }, 201);
+  });
+  r.on("DELETE", "/v1/chats/:id/messages/:mid", async (req, { deps }, p) => {
+    await removeMessage(deps, p.id, p.mid, await auth(req, deps));
+    return json({ ok: true });
+  });
+
   // ----- chat -----
   r.on("GET", "/v1/chats", async (req, { deps }) => {
     const user = await auth(req, deps);
@@ -506,6 +573,7 @@ export function buildRouter(): Router<Ctx> {
     const ids = (b.userIds ?? []).map(String).filter((x) => x !== user.id).slice(0, 30);
     if (!ids.length) throw new HttpError(422, "Pick at least one player", "invalid");
     for (const id of ids) if (!(await db(deps).users.get(id))) throw new HttpError(404, "Player not found", "not_found");
+    for (const id of ids) if (await blockedEitherWay(deps, user.id, id)) throw new HttpError(403, "You can't message this player", "forbidden");
     const chat = await createChat(deps, { kind: "direct", title: optStr(b.title, "title", 80) ?? "", memberIds: [user.id, ...ids] });
     return json({ chat }, 201);
   });
@@ -514,7 +582,7 @@ export function buildRouter(): Router<Ctx> {
     const user = await auth(req, deps);
     const list = await messages(deps, p.id, user.id, url.searchParams.get("after"));
     const chat = (await db(deps).chats.get(p.id))!;
-    return json({ chat, messages: list, players: await playerInfo(deps, [...chat.memberIds, ...list.map((m) => m.userId).filter((x): x is string => !!x)]) });
+    return json({ chat, canModerate: await canModerate(deps, chat.id, user.id), messages: list, players: await playerInfo(deps, [...chat.memberIds, ...list.map((m) => m.userId).filter((x): x is string => !!x)]) });
   });
 
   r.on("POST", "/v1/chats/:id/messages", async (req, { deps }, p) => {

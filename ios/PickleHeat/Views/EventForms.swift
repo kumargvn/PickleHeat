@@ -26,6 +26,7 @@ struct CreateEventView: View {
     @State private var memberFee: Double = 0
     @State private var hasMemberPrice = false
     @State private var submitToDupr = true
+    @State private var listed = true
     @State private var requireDupr = true
     @State private var openNow = true
 
@@ -104,6 +105,7 @@ struct CreateEventView: View {
                 }
                 Toggle("Send results to DUPR", isOn: $submitToDupr)
                 Toggle("DUPR-connected players only", isOn: $requireDupr)
+                Toggle("Show on the public league page", isOn: $listed)
             } header: { Text("DUPR") } footer: {
                 Text("Confirmed scores wait for your review. You send them to DUPR.")
             }
@@ -171,7 +173,7 @@ struct CreateEventView: View {
             gamesPerMatch: gamesPerMatch, venue: venue, city: city, state: state, lat: coords?.latitude, lng: coords?.longitude,
             minRating: useRange ? minRating : nil, maxRating: useRange ? maxRating : nil, capacity: capacity,
             feeCents: Int((fee * 100).rounded()), memberFeeCents: clubID != nil && hasMemberPrice ? Int((memberFee * 100).rounded()) : nil,
-            requireDuprVerified: requireDupr, submitToDupr: submitToDupr
+            requireDuprVerified: requireDupr, submitToDupr: submitToDupr, listed: listed
         )
         await model.run {
             let ev = try await model.api.createEvent(draft)

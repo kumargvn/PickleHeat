@@ -124,9 +124,18 @@ struct ChatView: View {
             }
         }
         .onDisappear { Task { await model.refreshMe() } }
-        .confirmationDialog("React", isPresented: Binding(get: { reacting != nil }, set: { if !$0 { reacting = nil } })) {
+        .confirmationDialog("Message", isPresented: Binding(get: { reacting != nil }, set: { if !$0 { reacting = nil } })) {
             ForEach(emojis, id: \.self) { e in
                 Button(e) { if let m = reacting { Task { await react(m, e) } } }
+            }
+            if let m = reacting {
+                if m.userId == model.userID || payload?.canModerate == true {
+                    Button("Remove message", role: .destructive) { Task { await safety { try await model.api.removeMessage(chatID, messageID: m.id) } } }
+                }
+                if let who = m.userId, who != model.userID {
+                    Button("Report message", role: .destructive) { Task { await safety("Reported. You won't see it anymore.") { try await model.api.reportMessage(chatID, messageID: m.id) } } }
+                    Button("Block \(payload?.players.first(who) ?? "player")", role: .destructive) { Task { await safety("Blocked. You can undo this in Profile.") { try await model.api.block(who) } } }
+                }
             }
         }
     }
@@ -166,6 +175,14 @@ struct ChatView: View {
         }
     }
 
+    private func safety(_ notice: String? = nil, _ work: @escaping () async throws -> Void) async {
+        await model.run {
+            try await work()
+            await load()
+            if let notice { model.notice = notice }
+        }
+    }
+
     private func react(_ m: ChatMessage, _ emoji: String) async {
         await model.run {
             _ = try await model.api.react(chatID, messageID: m.id, emoji: emoji)
@@ -190,6 +207,7 @@ struct ChatView: View {
                         .padding(.horizontal, 12).padding(.vertical, 8)
                         .background(mine ? Theme.lime : Theme.surface2, in: RoundedRectangle(cornerRadius: 16))
                         .onLongPressGesture { reacting = m }
+                        .accessibilityAction(named: "React, report or block") { reacting = m }
                     let reactions = m.reactions.filter { !$0.value.isEmpty }.sorted { $0.key < $1.key }
                     if !reactions.isEmpty {
                         HStack(spacing: 4) {

@@ -2,7 +2,7 @@ import SwiftUI
 
 struct EventsView: View {
     @EnvironmentObject var model: AppModel
-    enum Pane: Hashable { case discover, mine, clubs }
+    enum Pane: Hashable { case discover, play, mine, clubs }
     @State private var section: Pane = .discover
     @State private var creating: EventKind?
     @State private var creatingClub = false
@@ -10,9 +10,10 @@ struct EventsView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 14) {
-                ChipTabs(items: [(Pane.discover, "Discover"), (Pane.mine, "My events"), (Pane.clubs, "Clubs")], selection: $section)
+                ChipTabs(items: [(Pane.discover, "Discover"), (Pane.play, "Open play"), (Pane.mine, "My events"), (Pane.clubs, "Clubs")], selection: $section)
                 switch section {
                 case .discover: discover
+                case .play: OpenPlayList()
                 case .mine: mine
                 case .clubs: clubs
                 }
@@ -24,6 +25,7 @@ struct EventsView: View {
         .navigationTitle("Events")
         .appDestinations()
         .navigationDestination(item: $model.openEventID) { id in EventDetailView(eventID: id) }
+        .navigationDestination(item: $model.openGameID) { id in GameDetailView(gameID: id) }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {

@@ -1,6 +1,6 @@
 {
  "event": {
-  "id": "id00275",
+  "id": "id00281",
   "organizerId": "u-ana",
   "clubId": "id00001",
   "kind": "tournament",
@@ -30,8 +30,10 @@
   "duprClubId": null,
   "duprClubName": null,
   "status": "in_progress",
+  "listed": true,
+  "previousId": null,
   "ladder": [],
-  "createdAt": "2026-11-07T15:04:35.000Z"
+  "createdAt": "2026-11-07T15:04:41.000Z"
  },
  "club": {
   "id": "id00001",
@@ -42,8 +44,8 @@
  "myPriceCents": 0,
  "entries": [
   {
-   "id": "id00276",
-   "eventId": "id00275",
+   "id": "id00282",
+   "eventId": "id00281",
    "playerIds": [
     "u-chen",
     "u-brooks",
@@ -57,8 +59,8 @@
    "createdAt": "2026-11-07T15:00:00.000Z"
   },
   {
-   "id": "id00277",
-   "eventId": "id00275",
+   "id": "id00283",
+   "eventId": "id00281",
    "playerIds": [
     "u-hale",
     "u-omar",
@@ -72,8 +74,8 @@
    "createdAt": "2026-11-07T15:00:00.000Z"
   },
   {
-   "id": "id00278",
-   "eventId": "id00275",
+   "id": "id00284",
+   "eventId": "id00281",
    "playerIds": [
     "u-leo",
     "u-raj",
@@ -200,16 +202,16 @@
  },
  "matches": [
   {
-   "id": "id00295",
-   "eventId": "id00275",
+   "id": "id00301",
+   "eventId": "id00281",
    "roundId": null,
    "groupId": null,
    "round": 1,
    "pool": null,
    "bracket": null,
    "label": "Round 1",
-   "homeEntryId": "id00277",
-   "awayEntryId": "id00278",
+   "homeEntryId": "id00283",
+   "awayEntryId": "id00284",
    "homePlayers": [
     "u-hale",
     "u-omar",
@@ -287,16 +289,16 @@
    "duprError": null
   },
   {
-   "id": "id00296",
-   "eventId": "id00275",
+   "id": "id00302",
+   "eventId": "id00281",
    "roundId": null,
    "groupId": null,
    "round": 2,
    "pool": null,
    "bracket": null,
    "label": "Round 2",
-   "homeEntryId": "id00278",
-   "awayEntryId": "id00276",
+   "homeEntryId": "id00284",
+   "awayEntryId": "id00282",
    "homePlayers": [
     "u-leo",
     "u-raj",
@@ -374,16 +376,16 @@
    "duprError": null
   },
   {
-   "id": "id00297",
-   "eventId": "id00275",
+   "id": "id00303",
+   "eventId": "id00281",
    "roundId": null,
    "groupId": null,
    "round": 3,
    "pool": null,
    "bracket": null,
    "label": "Round 3",
-   "homeEntryId": "id00276",
-   "awayEntryId": "id00277",
+   "homeEntryId": "id00282",
+   "awayEntryId": "id00283",
    "homePlayers": [
     "u-chen",
     "u-brooks",
@@ -466,7 +468,7 @@
    "pool": null,
    "table": [
     {
-     "entrant": "id00276",
+     "entrant": "id00282",
      "played": 0,
      "wins": 0,
      "losses": 0,
@@ -475,7 +477,7 @@
      "diff": 0
     },
     {
-     "entrant": "id00277",
+     "entrant": "id00283",
      "played": 0,
      "wins": 0,
      "losses": 0,
@@ -484,7 +486,7 @@
      "diff": 0
     },
     {
-     "entrant": "id00278",
+     "entrant": "id00284",
      "played": 0,
      "wins": 0,
      "losses": 0,
@@ -501,6 +503,6 @@
  "payment": null,
  "money": null,
  "invites": [],
- "joinUrl": "https://demo.pickleheat.app/app/#/join/id00275",
+ "joinUrl": "https://demo.pickleheat.app/app/#/join/id00281",
  "duprReview": null
 }

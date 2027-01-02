@@ -4,6 +4,7 @@ import { handle } from "../app";
 import { buildDeps, type Env } from "../deps";
 import { PostgresStore } from "../adapters/postgresStore";
 import { runSyncJob } from "../services/duprSync";
+import { sendReminders } from "../services/heatTimes";
 
 interface WorkerEnv extends Env {
   DATABASE_URL: string;
@@ -21,7 +22,9 @@ export default {
   },
   // Cron trigger (wrangler.toml): refresh DUPR tokens and retry match uploads.
   async scheduled(_event: unknown, env: WorkerEnv): Promise<void> {
-    const result = await runSyncJob(depsFor(env));
+    const deps = depsFor(env);
+    console.log("reminders sent", await sendReminders(deps).catch((e) => (console.error("reminders failed", (e as Error).message), 0)));
+    const result = await runSyncJob(deps);
     console.log("dupr sync", JSON.stringify(result));
   },
 };

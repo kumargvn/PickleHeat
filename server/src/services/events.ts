@@ -85,6 +85,8 @@ export async function eventFromBody(deps: Deps, b: any, organizerId: string, id:
     duprClubId,
     duprClubName,
     status: existing?.status ?? "draft",
+    listed: b.listed === undefined ? existing?.listed ?? false : b.listed === true,
+    previousId: existing?.previousId ?? null,
     ladder: existing?.ladder ?? [],
     createdAt: now,
   };
@@ -107,7 +109,26 @@ export async function publishEvent(deps: Deps, ev: PickleHeatEvent): Promise<Pic
   const confirmed = (await db(deps).entries.find({ eventId: ev.id, status: "confirmed" })).flatMap((e) => e.playerIds);
   await createChat(deps, { kind: "event", title: ev.name, memberIds: [ev.organizerId, ...confirmed], eventId: ev.id });
   if (isIndividual(ev) && ev.kind === "league") await createRounds(deps, updated);
+  if (ev.previousId) {
+    const players = (await db(deps).entries.find({ eventId: ev.previousId, status: "confirmed" })).flatMap((e) => e.playerIds).filter((p) => p !== ev.organizerId);
+    await notify(deps, players, { kind: "next_season", title: `${ev.name} is open`, body: "You played last season. Register to keep your spot in the group.", link: `events/${ev.id}` });
+  }
   return updated;
+}
+
+/** "Cedar Park Climb" → "Cedar Park Climb, Season 2" → "…, Season 3". */
+export function nextSeasonName(name: string): string {
+  const m = name.match(/^(.*\bseason\s*)(\d+)(.*)$/i);
+  return m ? `${m[1]}${Number(m[2]) + 1}${m[3]}` : `${name.slice(0, 69)}, Season 2`;
+}
+
+/** A draft of the next season: same settings, new dates. Last season's players hear about it when it opens. */
+export async function nextSeason(deps: Deps, user: User, ev: PickleHeatEvent, startDate: string): Promise<PickleHeatEvent> {
+  await requireEntitlement(deps, [user.id], "BASIC_L1", user.id);
+  const made = await eventFromBody(deps, { ...ev, startDate, endDate: null, name: nextSeasonName(ev.name) }, user.id, deps.newId(), deps.now().toISOString());
+  const next = { ...made, previousId: ev.id };
+  await db(deps).events.put(next);
+  return next;
 }
 
 /** Leagues with rounds: one round per `roundDays` for `weeks` rounds. */

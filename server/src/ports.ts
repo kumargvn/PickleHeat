@@ -36,6 +36,8 @@ export interface User extends Doc {
   googleSub?: string | null;
   /** True once the player has proved they own the email (confirmation link, password reset, Apple or Google). */
   emailVerified?: boolean;
+  /** False once the player turns off emails about their games. */
+  emailUpdates?: boolean;
   /** Sessions issued before this time (epoch seconds) are no longer accepted. Set when the password is reset. */
   sessionsValidFrom?: number;
   email: string | null;
@@ -163,6 +165,10 @@ export interface PickleHeatEvent extends Doc {
   duprClubId?: string | null;
   duprClubName?: string | null;
   status: EventStatus;
+  /** On the public league page that anyone can browse without an account. */
+  listed?: boolean;
+  /** The season before this one. Its players hear when registration opens. */
+  previousId?: string | null;
   /** Flex ladder: current order of players, best first. */
   ladder: string[];
   createdAt: string;
@@ -221,6 +227,58 @@ export interface PlayGroup extends Doc {
   number: number;
   playerIds: string[];
   chatId: string;
+  /** When and where the heat plays, on a local clock: YYYY-MM-DDTHH:MM. */
+  play?: { at: string; place: string; by: string } | null;
+}
+
+/** id = groupId:userId. When a player can play their heat. */
+export interface Availability extends Doc {
+  groupId: string;
+  userId: string;
+  slots: string[];
+}
+
+/** Open play: a one-off game with spots to fill. */
+export interface Game extends Doc {
+  hostId: string;
+  playerIds: string[];
+  /** YYYY-MM-DDTHH:MM on a local clock. */
+  at: string;
+  place: string;
+  city: string;
+  state: string;
+  format: "doubles" | "mixed" | "singles";
+  spots: number;
+  minRating: number | null;
+  maxRating: number | null;
+  note: string;
+  chatId: string;
+  status: "open" | "cancelled";
+  createdAt: string;
+}
+
+/** id = userId:blockedId */
+export interface Block extends Doc {
+  userId: string;
+  blockedId: string;
+  createdAt: string;
+}
+
+/** id = messageId:reporterId. Keeps a copy of the words, in case the message is removed. */
+export interface Report extends Doc {
+  messageId: string;
+  chatId: string;
+  reporterId: string;
+  aboutId: string;
+  text: string;
+  reason: "abuse" | "spam" | "other";
+  note: string;
+  createdAt: string;
+}
+
+/** id = what the reminder was for. Keeps each one to a single send. */
+export interface Reminder extends Doc {
+  sentAt: string;
 }
 
 export interface SubRequest extends Doc {
@@ -594,6 +652,8 @@ export interface AppConfig {
   jwtSecret: string;
   appScheme: string;
   webAppUrl: string;
+    /** Where reported messages go. */
+    supportEmail: string;
   platformFeeBps: number;
   /** Added to the percentage on each paid entry, in cents. */
   platformFeeFixedCents: number;

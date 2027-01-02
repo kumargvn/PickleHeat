@@ -1,9 +1,9 @@
 {
  "chat": {
-  "id": "id00285",
+  "id": "id00291",
   "kind": "event",
   "title": "Tuesday Team League",
-  "eventId": "id00280",
+  "eventId": "id00286",
   "groupId": null,
   "clubId": null,
   "memberIds": [
@@ -18,8 +18,9 @@
    "u-sofia"
   ],
   "lastMessageAt": null,
-  "createdAt": "2026-11-07T15:04:45.000Z"
+  "createdAt": "2026-11-07T15:04:51.000Z"
  },
+ "canModerate": false,
  "messages": [],
  "players": {
   "u-ana": {

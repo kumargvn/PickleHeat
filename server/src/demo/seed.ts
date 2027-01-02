@@ -7,6 +7,7 @@ import { db } from "../db";
 import type { Deps, Entry, PickleHeatEvent, User } from "../ports";
 import { createEvent, generateSchedule, publishEvent } from "../services/events";
 import { submitToDupr } from "../services/duprSync";
+import { createGame, joinGame } from "../services/games";
 import { requestSub, startRound } from "../services/leagues";
 import { reportScore } from "../services/matches";
 import { createClub, joinClub } from "../services/people";
@@ -116,8 +117,13 @@ export async function seedDemo(deps: Deps): Promise<void> {
       const iAmHome = first.homePlayers.includes(DEMO_USER_ID);
       await reportScore(deps, first.id, opp, { games: iAmHome ? [{ us: 11, them: 8 }, { us: 9, them: 11 }] : [{ us: 8, them: 11 }, { us: 11, them: 9 }] });
       const mate = myGroup.playerIds.find((p) => p !== DEMO_USER_ID && p !== opp)!;
-      await postMessage(deps, myGroup.chatId, opp, "Thursday 6pm at Sample Racquet Center works for me. Courts 3–4 are usually open.");
-      await postMessage(deps, myGroup.chatId, mate, "Thursday works! I'll bring balls 🎾");
+      await postMessage(deps, myGroup.chatId, opp, "Evenings are best for me. Courts 3–4 at Sample Racquet Center are usually open.");
+      await postMessage(deps, myGroup.chatId, mate, "Same here. Tap your times and we'll lock one in. I'll bring balls 🎾");
+      // The others have said when they can play; the demo player's own times are the ones missing.
+      const slots = [["evening", "morning"], ["evening"], ["evening", "afternoon"]];
+      for (const [i, p] of myGroup.playerIds.filter((x) => x !== DEMO_USER_ID).entries()) {
+        await d.availability.put({ id: `${myGroup.id}:${p}`, groupId: myGroup.id, userId: p, slots: [...(slots[i % 3]!).map((s) => `${day(2)}:${s}`), ...(i < 2 ? [`${day(3)}:morning`] : [])] });
+      }
       const otherGroup = (await d.groups.find({ roundId: round.id })).find((g) => g.id !== myGroup.id && g.number > myGroup.number) ?? (await d.groups.find({ roundId: round.id })).find((g) => g.id !== myGroup.id)!;
       await requestSub(deps, round, otherGroup.playerIds[1]);
     }
@@ -125,7 +131,7 @@ export async function seedDemo(deps: Deps): Promise<void> {
 
   // ----- 2. Scramble league, open, club member pricing -----
   const scramble = await createEvent(deps, as("chen"), {
-    kind: "league", style: "scramble", format: "doubles", name: "Friday Wildfire Mixer", clubId: club.id,
+    kind: "league", style: "scramble", format: "doubles", name: "Friday Wildfire Mixer", listed: true, clubId: club.id,
     description: "New heat, new partners every week. Heats are reshuffled each round; standings by total games won.",
     startDate: day(12), weeks: 6, roundDays: 7, gamesPerMatch: 2, venue: "Sample Racquet Center", city: "Round Rock", state: "TX", lat: 30.516, lng: -97.665,
     minRating: 3.0, maxRating: 4.75, capacity: 24, feeCents: 4000, memberFeeCents: 3000,
@@ -133,9 +139,14 @@ export async function seedDemo(deps: Deps): Promise<void> {
   for (const p of others.slice(4, 16)) await entry(scramble, [p]);
   await publishEvent(deps, scramble);
 
+  // ----- open play -----
+  const pickup = await createGame(deps, (await d.users.get(uid("maya")))!, { date: day(2), time: "18:30", place: "Sample Community Courts", city: "Round Rock", state: "TX", spots: 4, minRating: 3.25, maxRating: 4.25, note: "Friendly doubles, rotating partners. New faces welcome." });
+  await joinGame(deps, pickup.id, (await d.users.get(uid("leo")))!);
+  await createGame(deps, (await d.users.get(uid("brooks")))!, { date: day(4), time: "08:00", place: "Sample Racquet Center", city: "Round Rock", state: "TX", format: "singles", spots: 2, note: "Singles to 11, best of three." });
+
   // ----- 3. Double elimination tournament, open -----
   const slam = await createEvent(deps, as("hale"), {
-    kind: "tournament", style: "double_elim", format: "doubles", name: "Fall Slam Doubles",
+    kind: "tournament", style: "double_elim", format: "doubles", name: "Fall Slam Doubles", listed: true,
     description: "Double elimination: lose twice and you're out. Grand final with a reset match if needed.",
     startDate: day(9), venue: "Sample Racquet Center", city: "Round Rock", state: "TX", lat: 30.516, lng: -97.665,
     minRating: 3.5, maxRating: 4.35, capacity: 8, feeCents: 3500,
@@ -145,7 +156,7 @@ export async function seedDemo(deps: Deps): Promise<void> {
 
   // ----- 4. MLP showdown, open -----
   const mlp = await createEvent(deps, as("ana"), {
-    kind: "tournament", style: "round_robin", format: "mlp", name: "Club MLP Showdown", clubId: club.id,
+    kind: "tournament", style: "round_robin", format: "mlp", name: "Club MLP Showdown", listed: true, clubId: club.id,
     description: "Teams of four (two men, two women). Women's, men's and two mixed doubles games; DreamBreaker at 2–2.",
     startDate: day(16), venue: "Sample Racquet Center", city: "Round Rock", state: "TX", lat: 30.516, lng: -97.665,
     capacity: 6, feeCents: 0,

@@ -1,6 +1,6 @@
 {
  "event": {
-  "id": "id00267",
+  "id": "id00273",
   "organizerId": "u-hale",
   "clubId": null,
   "kind": "tournament",
@@ -30,8 +30,10 @@
   "duprClubId": null,
   "duprClubName": null,
   "status": "in_progress",
+  "listed": true,
+  "previousId": null,
   "ladder": [],
-  "createdAt": "2026-11-07T15:04:27.000Z"
+  "createdAt": "2026-11-07T15:04:33.000Z"
  },
  "club": null,
  "isManager": false,
@@ -39,8 +41,8 @@
  "myPriceCents": 3500,
  "entries": [
   {
-   "id": "id00268",
-   "eventId": "id00267",
+   "id": "id00274",
+   "eventId": "id00273",
    "playerIds": [
     "u-sam",
     "u-dev"
@@ -52,8 +54,8 @@
    "createdAt": "2026-11-07T15:00:00.000Z"
   },
   {
-   "id": "id00269",
-   "eventId": "id00267",
+   "id": "id00275",
+   "eventId": "id00273",
    "playerIds": [
     "u-marco",
     "u-lena"
@@ -65,8 +67,8 @@
    "createdAt": "2026-11-07T15:00:00.000Z"
   },
   {
-   "id": "id00270",
-   "eventId": "id00267",
+   "id": "id00276",
+   "eventId": "id00273",
    "playerIds": [
     "u-omar",
     "u-grace"
@@ -78,8 +80,8 @@
    "createdAt": "2026-11-07T15:00:00.000Z"
   },
   {
-   "id": "id00271",
-   "eventId": "id00267",
+   "id": "id00277",
+   "eventId": "id00273",
    "playerIds": [
     "u-tyler",
     "u-maya"
@@ -91,8 +93,8 @@
    "createdAt": "2026-11-07T15:00:00.000Z"
   },
   {
-   "id": "id00272",
-   "eventId": "id00267",
+   "id": "id00278",
+   "eventId": "id00273",
    "playerIds": [
     "u-leo",
     "u-ivy"
@@ -104,8 +106,8 @@
    "createdAt": "2026-11-07T15:00:00.000Z"
   },
   {
-   "id": "id00273",
-   "eventId": "id00267",
+   "id": "id00279",
+   "eventId": "id00273",
    "playerIds": [
     "u-nina",
     "u-raj"
@@ -239,8 +241,8 @@
  },
  "matches": [
   {
-   "id": "id00267-W1-1",
-   "eventId": "id00267",
+   "id": "id00273-W1-1",
+   "eventId": "id00273",
    "roundId": null,
    "groupId": null,
    "round": 1,
@@ -251,7 +253,7 @@
     "slot": 1
    },
    "label": "Round 1",
-   "homeEntryId": "id00268",
+   "homeEntryId": "id00274",
    "awayEntryId": null,
    "homePlayers": [
     "u-sam",
@@ -261,11 +263,11 @@
    "homeDead": false,
    "awayDead": true,
    "winnerTo": {
-    "matchId": "id00267-W2-1",
+    "matchId": "id00273-W2-1",
     "side": "home"
    },
    "loserTo": {
-    "matchId": "id00267-L1-1",
+    "matchId": "id00273-L1-1",
     "side": "home"
    },
    "scheduledAt": null,
@@ -280,8 +282,8 @@
    "duprError": null
   },
   {
-   "id": "id00267-W1-2",
-   "eventId": "id00267",
+   "id": "id00273-W1-2",
+   "eventId": "id00273",
    "roundId": null,
    "groupId": null,
    "round": 1,
@@ -292,8 +294,8 @@
     "slot": 2
    },
    "label": "Round 1",
-   "homeEntryId": "id00273",
-   "awayEntryId": "id00271",
+   "homeEntryId": "id00279",
+   "awayEntryId": "id00277",
    "homePlayers": [
     "u-nina",
     "u-raj"
@@ -305,11 +307,11 @@
    "homeDead": false,
    "awayDead": false,
    "winnerTo": {
-    "matchId": "id00267-W2-1",
+    "matchId": "id00273-W2-1",
     "side": "away"
    },
    "loserTo": {
-    "matchId": "id00267-L1-1",
+    "matchId": "id00273-L1-1",
     "side": "away"
    },
    "scheduledAt": null,
@@ -324,8 +326,8 @@
    "duprError": null
   },
   {
-   "id": "id00267-W1-3",
-   "eventId": "id00267",
+   "id": "id00273-W1-3",
+   "eventId": "id00273",
    "roundId": null,
    "groupId": null,
    "round": 1,
@@ -336,7 +338,7 @@
     "slot": 3
    },
    "label": "Round 1",
-   "homeEntryId": "id00269",
+   "homeEntryId": "id00275",
    "awayEntryId": null,
    "homePlayers": [
     "u-marco",
@@ -346,11 +348,11 @@
    "homeDead": false,
    "awayDead": true,
    "winnerTo": {
-    "matchId": "id00267-W2-2",
+    "matchId": "id00273-W2-2",
     "side": "home"
    },
    "loserTo": {
-    "matchId": "id00267-L1-2",
+    "matchId": "id00273-L1-2",
     "side": "home"
    },
    "scheduledAt": null,
@@ -365,8 +367,8 @@
    "duprError": null
   },
   {
-   "id": "id00267-W1-4",
-   "eventId": "id00267",
+   "id": "id00273-W1-4",
+   "eventId": "id00273",
    "roundId": null,
    "groupId": null,
    "round": 1,
@@ -377,8 +379,8 @@
     "slot": 4
    },
    "label": "Round 1",
-   "homeEntryId": "id00270",
-   "awayEntryId": "id00272",
+   "homeEntryId": "id00276",
+   "awayEntryId": "id00278",
    "homePlayers": [
     "u-omar",
     "u-grace"
@@ -390,11 +392,11 @@
    "homeDead": false,
    "awayDead": false,
    "winnerTo": {
-    "matchId": "id00267-W2-2",
+    "matchId": "id00273-W2-2",
     "side": "away"
    },
    "loserTo": {
-    "matchId": "id00267-L1-2",
+    "matchId": "id00273-L1-2",
     "side": "away"
    },
    "scheduledAt": null,
@@ -409,8 +411,8 @@
    "duprError": null
   },
   {
-   "id": "id00267-W2-1",
-   "eventId": "id00267",
+   "id": "id00273-W2-1",
+   "eventId": "id00273",
    "roundId": null,
    "groupId": null,
    "round": 2,
@@ -421,7 +423,7 @@
     "slot": 1
    },
    "label": "Semifinal",
-   "homeEntryId": "id00268",
+   "homeEntryId": "id00274",
    "awayEntryId": null,
    "homePlayers": [
     "u-sam",
@@ -431,11 +433,11 @@
    "homeDead": false,
    "awayDead": false,
    "winnerTo": {
-    "matchId": "id00267-W3-1",
+    "matchId": "id00273-W3-1",
     "side": "home"
    },
    "loserTo": {
-    "matchId": "id00267-L2-2",
+    "matchId": "id00273-L2-2",
     "side": "away"
    },
    "scheduledAt": null,
@@ -450,8 +452,8 @@
    "duprError": null
   },
   {
-   "id": "id00267-W2-2",
-   "eventId": "id00267",
+   "id": "id00273-W2-2",
+   "eventId": "id00273",
    "roundId": null,
    "groupId": null,
    "round": 2,
@@ -462,7 +464,7 @@
     "slot": 2
    },
    "label": "Semifinal",
-   "homeEntryId": "id00269",
+   "homeEntryId": "id00275",
    "awayEntryId": null,
    "homePlayers": [
     "u-marco",
@@ -472,11 +474,11 @@
    "homeDead": false,
    "awayDead": false,
    "winnerTo": {
-    "matchId": "id00267-W3-1",
+    "matchId": "id00273-W3-1",
     "side": "away"
    },
    "loserTo": {
-    "matchId": "id00267-L2-1",
+    "matchId": "id00273-L2-1",
     "side": "away"
    },
    "scheduledAt": null,
@@ -491,8 +493,8 @@
    "duprError": null
   },
   {
-   "id": "id00267-W3-1",
-   "eventId": "id00267",
+   "id": "id00273-W3-1",
+   "eventId": "id00273",
    "roundId": null,
    "groupId": null,
    "round": 3,
@@ -510,11 +512,11 @@
    "homeDead": false,
    "awayDead": false,
    "winnerTo": {
-    "matchId": "id00267-GF1-1",
+    "matchId": "id00273-GF1-1",
     "side": "home"
    },
    "loserTo": {
-    "matchId": "id00267-L4-1",
+    "matchId": "id00273-L4-1",
     "side": "away"
    },
    "scheduledAt": null,
@@ -529,8 +531,8 @@
    "duprError": null
   },
   {
-   "id": "id00267-L1-1",
-   "eventId": "id00267",
+   "id": "id00273-L1-1",
+   "eventId": "id00273",
    "roundId": null,
    "groupId": null,
    "round": 1,
@@ -548,7 +550,7 @@
    "homeDead": true,
    "awayDead": false,
    "winnerTo": {
-    "matchId": "id00267-L2-1",
+    "matchId": "id00273-L2-1",
     "side": "home"
    },
    "loserTo": null,
@@ -564,8 +566,8 @@
    "duprError": null
   },
   {
-   "id": "id00267-L1-2",
-   "eventId": "id00267",
+   "id": "id00273-L1-2",
+   "eventId": "id00273",
    "roundId": null,
    "groupId": null,
    "round": 1,
@@ -583,7 +585,7 @@
    "homeDead": true,
    "awayDead": false,
    "winnerTo": {
-    "matchId": "id00267-L2-2",
+    "matchId": "id00273-L2-2",
     "side": "home"
    },
    "loserTo": null,
@@ -599,8 +601,8 @@
    "duprError": null
   },
   {
-   "id": "id00267-L2-1",
-   "eventId": "id00267",
+   "id": "id00273-L2-1",
+   "eventId": "id00273",
    "roundId": null,
    "groupId": null,
    "round": 2,
@@ -618,7 +620,7 @@
    "homeDead": false,
    "awayDead": false,
    "winnerTo": {
-    "matchId": "id00267-L3-1",
+    "matchId": "id00273-L3-1",
     "side": "home"
    },
    "loserTo": null,
@@ -634,8 +636,8 @@
    "duprError": null
   },
   {
-   "id": "id00267-L2-2",
-   "eventId": "id00267",
+   "id": "id00273-L2-2",
+   "eventId": "id00273",
    "roundId": null,
    "groupId": null,
    "round": 2,
@@ -653,7 +655,7 @@
    "homeDead": false,
    "awayDead": false,
    "winnerTo": {
-    "matchId": "id00267-L3-1",
+    "matchId": "id00273-L3-1",
     "side": "away"
    },
    "loserTo": null,
@@ -669,8 +671,8 @@
    "duprError": null
   },
   {
-   "id": "id00267-L3-1",
-   "eventId": "id00267",
+   "id": "id00273-L3-1",
+   "eventId": "id00273",
    "roundId": null,
    "groupId": null,
    "round": 3,
@@ -688,7 +690,7 @@
    "homeDead": false,
    "awayDead": false,
    "winnerTo": {
-    "matchId": "id00267-L4-1",
+    "matchId": "id00273-L4-1",
     "side": "home"
    },
    "loserTo": null,
@@ -704,8 +706,8 @@
    "duprError": null
   },
   {
-   "id": "id00267-L4-1",
-   "eventId": "id00267",
+   "id": "id00273-L4-1",
+   "eventId": "id00273",
    "roundId": null,
    "groupId": null,
    "round": 4,
@@ -723,7 +725,7 @@
    "homeDead": false,
    "awayDead": false,
    "winnerTo": {
-    "matchId": "id00267-GF1-1",
+    "matchId": "id00273-GF1-1",
     "side": "away"
    },
    "loserTo": null,
@@ -739,8 +741,8 @@
    "duprError": null
   },
   {
-   "id": "id00267-GF1-1",
-   "eventId": "id00267",
+   "id": "id00273-GF1-1",
+   "eventId": "id00273",
    "roundId": null,
    "groupId": null,
    "round": 1,
@@ -771,8 +773,8 @@
    "duprError": null
   },
   {
-   "id": "id00267-GF2-1",
-   "eventId": "id00267",
+   "id": "id00273-GF2-1",
+   "eventId": "id00273",
    "roundId": null,
    "groupId": null,
    "round": 2,
@@ -815,6 +817,6 @@
  },
  "money": null,
  "invites": [],
- "joinUrl": "https://demo.pickleheat.app/app/#/join/id00267",
+ "joinUrl": "https://demo.pickleheat.app/app/#/join/id00273",
  "duprReview": null
 }

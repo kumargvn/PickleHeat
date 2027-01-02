@@ -82,6 +82,18 @@ struct ProfileView: View {
                 Text("Take cards through your own Stripe account, or have players pay you directly. You set this up on the PickleHeat website.")
             }
 
+            if let blocked = model.me?.blocked, !blocked.isEmpty {
+                Section("Blocked players") {
+                    ForEach(blocked) { b in
+                        HStack {
+                            Text(b.name)
+                            Spacer()
+                            Button("Unblock") { Task { await model.run { try await model.api.unblock(b.id) }; await model.refreshMe() } }
+                        }
+                    }
+                }
+            }
+
             Section {
                 Link("Privacy Policy", destination: AppConfig.privacyURL)
                 Link("Support", destination: AppConfig.supportURL)

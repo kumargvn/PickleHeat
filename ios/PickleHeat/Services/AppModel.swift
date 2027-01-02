@@ -22,6 +22,8 @@ final class AppModel: ObservableObject {
     @Published var selectedTab: Tab = .home
     /// Pushes an event page in the Events tab (deep links, notifications, screenshots).
     @Published var openEventID: String?
+    /// Opens an open play game in the Events tab.
+    @Published var openGameID: String?
     /// Opens a chat in the Chats tab.
     @Published var openChatID: String?
     /// Opens the Create sheet on Home (screenshots).
@@ -302,6 +304,9 @@ final class AppModel: ObservableObject {
         case "events" where parts.count > 1:
             selectedTab = .events
             openEventID = parts[1]
+        case "games" where parts.count > 1:
+            selectedTab = .events
+            openGameID = parts[1]
         case "chats" where parts.count > 1:
             selectedTab = .chats
             openChatID = parts[1]

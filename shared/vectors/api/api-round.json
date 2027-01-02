@@ -22,7 +22,8 @@
      "u-lena",
      "u-ana"
     ],
-    "chatId": "id00211"
+    "chatId": "id00211",
+    "play": null
    },
    "matches": [
     {
@@ -196,7 +197,8 @@
      "u-priya",
      "u-nina"
     ],
-    "chatId": "id00217"
+    "chatId": "id00217",
+    "play": null
    },
    "matches": [
     {
@@ -370,7 +372,8 @@
      "u-grace",
      "u-maya"
     ],
-    "chatId": "id00223"
+    "chatId": "id00223",
+    "play": null
    },
    "matches": [
     {
@@ -623,7 +626,8 @@
      "u-raj",
      "u-emma"
     ],
-    "chatId": "id00235"
+    "chatId": "id00235",
+    "play": null
    },
    "matches": [
     {
@@ -810,7 +814,8 @@
      "u-noah",
      "u-ben"
     ],
-    "chatId": "id00241"
+    "chatId": "id00241",
+    "play": null
    },
    "matches": [
     {
@@ -1213,5 +1218,48 @@
    "singlesRating": 3.24,
    "reliability": 70
   }
+ },
+ "times": {
+  "days": [
+   "2026-11-07",
+   "2026-11-08",
+   "2026-11-09",
+   "2026-11-10",
+   "2026-11-11",
+   "2026-11-12",
+   "2026-11-13"
+  ],
+  "byPlayer": {
+   "u-tyler": [
+    "2026-11-09:evening",
+    "2026-11-09:morning",
+    "2026-11-10:morning"
+   ],
+   "u-leo": [
+    "2026-11-09:evening",
+    "2026-11-10:morning"
+   ],
+   "u-ivy": [
+    "2026-11-09:evening",
+    "2026-11-09:afternoon"
+   ]
+  },
+  "best": [
+   {
+    "slot": "2026-11-09:evening",
+    "playerIds": [
+     "u-tyler",
+     "u-leo",
+     "u-ivy"
+    ]
+   },
+   {
+    "slot": "2026-11-10:morning",
+    "playerIds": [
+     "u-tyler",
+     "u-leo"
+    ]
+   }
+  ]
  }
 }

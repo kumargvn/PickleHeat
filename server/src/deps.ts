@@ -19,6 +19,8 @@ export interface Env {
   PLATFORM_FEE_BPS?: string;
   PLATFORM_FEE_FIXED_CENTS?: string;
   // Email (password reset, email confirmation): leave empty and no email is sent
+  /** Where reported chat messages go. */
+  SUPPORT_EMAIL?: string;
   RESEND_API_KEY?: string;
   EMAIL_FROM?: string; // "PickleHeat <hello@yourdomain.com>", a sender verified in Resend
   // iPhone push notifications: an APNs auth key (.p8) from Apple Developer → Keys. Leave empty and none are sent.
@@ -84,6 +86,7 @@ export function buildDeps(env: Env, store: Store): Deps {
       jwtSecret: env.JWT_SECRET,
       appScheme: "pickleheat",
       webAppUrl,
+      supportEmail: env.SUPPORT_EMAIL || "ramkumar.gudivada@gmail.com",
       platformFeeBps: Number(env.PLATFORM_FEE_BPS || 0),
       platformFeeFixedCents: Number(env.PLATFORM_FEE_FIXED_CENTS || 0),
       allowDevAuth,

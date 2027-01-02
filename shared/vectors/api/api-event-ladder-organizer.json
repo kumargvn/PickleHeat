@@ -30,6 +30,8 @@
   "duprClubId": null,
   "duprClubName": null,
   "status": "in_progress",
+  "listed": false,
+  "previousId": null,
   "ladder": [
    "u-brooks",
    "u-dev",

@@ -1,5 +1,6 @@
 // What the apps read: the signed-in player, event pages, event cards, live matches, discover.
 
+import { blockedBy } from "./safety";
 import { formScore } from "../domain/form";
 import { distanceMiles } from "../domain/recommend";
 import { standings, type Standing } from "../domain/schedule";
@@ -19,15 +20,21 @@ export async function meView(deps: Deps, user: User) {
   const history = link ? (await db(deps).history.get(user.id))?.matches ?? [] : [];
   const form = formScore(history);
   return {
-    user: { id: user.id, email: user.email, emailVerified: !!user.emailVerified, hasPassword: !!(user.email && (await db(deps).credentials.get(user.email.toLowerCase()))), name: user.name, gender: user.gender, lat: user.lat, lng: user.lng, maxDistanceMiles: user.maxDistanceMiles, formats: user.formats },
+    user: { id: user.id, email: user.email, emailVerified: !!user.emailVerified, emailUpdates: user.emailUpdates !== false, hasPassword: !!(user.email && (await db(deps).credentials.get(user.email.toLowerCase()))), name: user.name, gender: user.gender, lat: user.lat, lng: user.lng, maxDistanceMiles: user.maxDistanceMiles, formats: user.formats },
     dupr: link
       ? { connected: true, duprId: link.duprId, doublesRating: link.doublesRating, singlesRating: link.singlesRating, doublesReliability: link.doublesReliability, ratingUpdatedAt: link.ratingUpdatedAt, matchesSyncedAt: link.matchesSyncedAt }
       : { connected: false, duprId: null, doublesRating: null, singlesRating: null, doublesReliability: null, ratingUpdatedAt: null, matchesSyncedAt: null },
     form: form ? { score: form.score, label: form.label, previousScore: form.previousScore } : null,
     // ready: the organizer can charge entry fees, by card or paid to them directly.
     payouts: { linked: !!payout, ready: !!(ways.card || ways.direct) },
+    blocked: await blockedPeople(deps, user.id),
     unread: await unreadCounts(deps, user.id),
   };
+}
+
+async function blockedPeople(deps: Deps, userId: string): Promise<{ id: string; name: string }[]> {
+  const ids = [...(await blockedBy(deps, userId))], players = await playerInfo(deps, ids);
+  return ids.map((id) => ({ id, name: players[id]?.name ?? "Player" }));
 }
 
 export interface EventCard {
@@ -96,6 +103,12 @@ export async function publicEvent(deps: Deps, ev: PickleHeatEvent): Promise<Publ
     feeCents: ev.feeCents, memberFeeCents: ev.memberFeeCents,
     clubName: club?.name ?? null, organizerName: organizer?.name ?? "The organizer", joinUrl: joinUrl(deps, ev.id),
   };
+}
+
+/** Open leagues and tournaments anyone can browse without an account. Only events their organizer listed. */
+export async function publicEvents(deps: Deps): Promise<PublicEvent[]> {
+  const open = (await db(deps).events.find({ status: "open" })).filter((e) => e.listed === true).sort((a, b) => a.startDate.localeCompare(b.startDate)).slice(0, 100);
+  return Promise.all(open.map((e) => publicEvent(deps, e)));
 }
 
 export async function cards(deps: Deps, events: PickleHeatEvent[], user: User): Promise<EventCard[]> {
@@ -209,6 +222,8 @@ export interface LiveItem {
   roundNumber: number | null;
   groupNumber: number | null;
   chatId: string | null;
+  /** When and where my heat plays, once set. */
+  play: { at: string; place: string } | null;
   match: Match;
   needsMyConfirmation: boolean;
 }
@@ -221,7 +236,7 @@ export async function liveMatches(deps: Deps, user: User): Promise<{ items: Live
     if (m.status === "confirmed") continue;
     const ev = await db(deps).events.get(m.eventId);
     if (!ev || ev.status === "completed") continue;
-    let roundNumber: number | null = null, groupNumber: number | null = null, chatId: string | null = null;
+    let roundNumber: number | null = null, groupNumber: number | null = null, chatId: string | null = null, play: LiveItem["play"] = null;
     if (m.roundId) {
       const r = await db(deps).rounds.get(m.roundId);
       if (r?.status !== "in_progress") continue;
@@ -229,10 +244,11 @@ export async function liveMatches(deps: Deps, user: User): Promise<{ items: Live
       const g = m.groupId ? await db(deps).groups.get(m.groupId) : null;
       groupNumber = g?.number ?? null;
       chatId = g?.chatId ?? null;
+      play = g?.play ?? null;
     }
     const mySide = m.homePlayers.includes(user.id) ? "home" : "away";
     const reporterSide = m.reportedBy ? (m.homePlayers.includes(m.reportedBy) ? "home" : "away") : null;
-    items.push({ eventId: ev.id, eventName: ev.name, roundNumber, groupNumber, chatId, match: m, needsMyConfirmation: m.status === "reported" && reporterSide !== mySide });
+    items.push({ eventId: ev.id, eventName: ev.name, roundNumber, groupNumber, chatId, play, match: m, needsMyConfirmation: m.status === "reported" && reporterSide !== mySide });
   }
   items.sort((a, b) => Number(b.needsMyConfirmation) - Number(a.needsMyConfirmation) || a.match.id.localeCompare(b.match.id));
   return { items, players: await playerInfo(deps, items.flatMap((i) => [...i.match.homePlayers, ...i.match.awayPlayers])) };
