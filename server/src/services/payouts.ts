@@ -48,14 +48,6 @@ export async function refreshPayout(deps: Deps, acct: PayoutAccount): Promise<Pa
   return next;
 }
 
-/** Stops before anyone is charged or held a spot when the organizer can't be paid. */
-export async function requirePayout(deps: Deps, organizerId: string): Promise<PayoutAccount> {
-  if (!deps.payments.enabled) throw new HttpError(409, "Entry fees aren't available on PickleHeat yet", "payments_off");
-  const acct = await payoutFor(deps, organizerId);
-  if (!acct || !(acct.chargesEnabled || (await refreshPayout(deps, acct)).chargesEnabled)) throw new HttpError(409, "The organizer hasn't finished setting up payouts yet", "payouts_required");
-  return acct;
-}
-
 /** A payment can only be refunded through the Stripe account that took it. */
 export function requireSamePlatform(deps: Deps, p: Payment): void {
   if (owner(p) === deps.payments.account) return;

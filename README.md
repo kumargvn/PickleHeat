@@ -78,12 +78,14 @@ Without DUPR or Stripe keys the API uses the stand-in DUPR login and mock paymen
 - Until then the Events page links to both sites. Their terms (checked Dec 29, 2026) forbid extracting listings without written permission, so do not scrape them.
 - **FluidPB**: no public API found. Ask them for one; the adapter is stubbed and off.
 - **Stripe** (the account is a setting, not code):
-  1. In Stripe, register as a Connect platform (marketplace) and complete the platform profile. Do it once in test mode and once live.
-  2. Add a webhook for **Your account** to `https://<api>/v1/webhooks/payments` with `checkout.session.completed`, `.async_payment_succeeded`, `.async_payment_failed` and `.expired`.
+  1. In Stripe, register as a Connect platform (**platform**, not marketplace) and complete the platform profile. Do it once in test mode and once live.
+  2. Add a webhook for events from **Connected accounts** to `https://<api>/v1/webhooks/payments` with `checkout.session.completed`, `.async_payment_succeeded`, `.async_payment_failed` and `.expired`.
   3. Save the keys as repository secrets: `STRIPE_TEST_SECRET_KEY` and `STRIPE_TEST_WEBHOOK_SECRET`, later `STRIPE_LIVE_SECRET_KEY` and `STRIPE_LIVE_WEBHOOK_SECRET`.
   4. Actions → **Stripe account** → Run workflow → pick `test`, `live` or `off`. It checks the keys first and changes nothing if they're wrong. PickleHeat's fee (percent plus cents) is set there too.
 
-  To change accounts, replace the two secrets and run it again. Organizers set up payouts once more on the new account, and payments taken on the old one are refunded in its Stripe dashboard. Until Stripe is connected, the live site allows free events only.
+  Organizers choose how players pay them under Profile → Payment settings: cards through their own Stripe account (they pay Stripe's card fee), directly (Venmo, cash), or both.
+
+  To change accounts, replace the two secrets and run it again. Organizers connect Stripe once more, and payments taken on the old one are refunded in its Stripe dashboard. Until Stripe is connected, the live site allows free events only.
 - **Password reset and email confirmation**: create a [Resend](https://resend.com) account, verify a sending domain, then set the secret `RESEND_API_KEY` and `EMAIL_FROM` (for example `PickleHeat <hello@yourdomain.com>`). Until both are set no email goes out, so "Forgot password" answers normally but nothing arrives.
 - **iPhone push notifications**: Apple Developer → Keys → + → tick **Apple Push Notifications service (APNs)** and download the `.p8`. Set `APNS_KEY_ID`, `APNS_TEAM_ID`, and the secret `APNS_PRIVATE_KEY` (the file's contents). On the App ID `com.gudivada.pickleheat`, tick **Push Notifications**. TestFlight and App Store builds use Apple's production push service.
 - **Join links and QR codes**: every published event has a link (`…/app/#/join/<id>`) that shows the event to anyone and brings them back to it after they sign up. The QR code is drawn in the browser and on the phone; nothing to configure.

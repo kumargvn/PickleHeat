@@ -40,10 +40,11 @@ if (mode !== "off") {
   const url = `${api}/v1/webhooks/payments`;
   const hooks = await get("/webhook_endpoints?limit=100");
   const mine = (hooks.body?.data ?? []).filter((w: any) => w.url === url && w.status === "enabled");
-  const wanted = ["checkout.session.completed", "checkout.session.async_payment_succeeded", "checkout.session.async_payment_failed", "checkout.session.expired"];
+  const wanted = ["checkout.session.completed", "checkout.session.async_payment_succeeded", "checkout.session.async_payment_failed", "checkout.session.expired"]; // from connected accounts: players pay the organizer's own account
   const missing = wanted.filter((e) => !mine.some((w: any) => w.enabled_events.includes(e) || w.enabled_events.includes("*")));
   if (!hooks.ok) console.log("::warning::Couldn't list the webhooks with this key, so check by hand that one points to " + url);
   else if (!mine.length) fail(`No active webhook points to ${url}. Add it in Stripe first.`);
+  else if (mine.every((w: any) => w.application == null)) console.log("::warning::Make sure the webhook listens to events from Connected accounts, not Your account. Otherwise payments are only confirmed when the player returns from Stripe.");
   else if (missing.length) fail(`The webhook is missing these events: ${missing.join(", ")}`);
   else console.log("PASS  webhook points to PickleHeat with the right events");
 

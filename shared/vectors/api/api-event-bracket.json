@@ -807,6 +807,12 @@
  "rounds": [],
  "currentRoundId": null,
  "chatId": null,
+ "payment": {
+  "card": true,
+  "direct": false,
+  "refundPolicy": "",
+  "keepCardFee": false
+ },
  "money": null,
  "invites": [],
  "joinUrl": "https://demo.pickleheat.app/app/#/join/id00267",

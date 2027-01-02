@@ -128,7 +128,7 @@ struct CreateEventView: View {
                     HStack {
                         Image(systemName: model.me?.payouts.ready == true ? "checkmark.circle.fill" : "building.columns.fill")
                             .foregroundStyle(model.me?.payouts.ready == true ? Theme.lime : Theme.coral)
-                        Text(model.me?.payouts.ready == true ? "Fees go to your payout account" : "Set up payouts on the website first")
+                        Text(model.me?.payouts.ready == true ? "Ready to charge entry fees" : "Choose how players pay you first")
                         Spacer()
                         if model.me?.payouts.ready != true {
                             Button("Set up") { Task { await model.setUpPayouts() } }.bold()
@@ -137,7 +137,7 @@ struct CreateEventView: View {
                 }
                 Toggle("Open registration now", isOn: $openNow)
             } header: { Text("Entry") } footer: {
-                Text("Players pay entry fees on the PickleHeat website, straight to your payout account.")
+                Text("Players finish paying on the PickleHeat website, by card or directly to you.")
             }
         }
         .scrollContentBackground(.hidden)
@@ -177,7 +177,7 @@ struct CreateEventView: View {
             let ev = try await model.api.createEvent(draft)
             if openNow {
                 if ev.isPaid && model.me?.payouts.ready != true {
-                    model.notice = "Saved as a draft. Set up payouts, then open registration from the event page."
+                    model.notice = "Saved as a draft. Choose how players pay you, then open registration from the event page."
                 } else {
                     try await model.api.publish(ev.id)
                 }

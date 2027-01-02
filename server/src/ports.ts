@@ -310,6 +310,8 @@ export interface Payment extends Doc {
   provider: string;
   /** PickleHeat's own Stripe account (and test or live) that took the payment. */
   platform?: string;
+  /** The organizer's Stripe account the payment was made to. */
+  accountId?: string;
   providerRef: string;
   status: PaymentStatus;
   createdAt: string;
@@ -327,6 +329,17 @@ export interface PayoutAccount extends Doc {
   chargesEnabled: boolean;
   payoutsEnabled: boolean;
   detailsSubmitted: boolean;
+}
+
+/** id = userId. How an organizer takes entry fees. */
+export interface PaymentSettings extends Doc {
+  card: boolean;
+  direct: boolean;
+  /** Shown to players who owe a fee: "Venmo @sam-lee", "Cash at the court". */
+  directNote: string;
+  refundPolicy: string;
+  /** Card refunds return the fee minus what Stripe kept. */
+  keepCardFee: boolean;
 }
 
 export type ChatKind = "event" | "group" | "club" | "direct";
@@ -538,7 +551,9 @@ export interface PaymentProvider {
   accountStatus(accountId: string): Promise<Pick<PayoutAccount, "chargesEnabled" | "payoutsEnabled" | "detailsSubmitted">>;
   dashboardLink(accountId: string): Promise<string>;
   createCheckout(req: CheckoutRequest): Promise<{ id: string; url: string }>;
-  refund(providerRef: string): Promise<void>;
+  refund(providerRef: string, accountId?: string, amountCents?: number): Promise<void>;
+  /** Asks whether a checkout was paid, in case its webhook is late or lost. */
+  checkoutPaid(providerRef: string, accountId?: string): Promise<boolean>;
   parseWebhook(rawBody: string, signatureHeader: string | null): Promise<PaymentEvent | null>;
 }
 
