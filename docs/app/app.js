@@ -680,7 +680,7 @@ function overview(d) {
   if (entry && entry.status !== "withdrawn") {
     mine = `<div class="card stack"><div class="row between"><h2>${entry.status === "waitlisted" ? "You're on the waitlist" : entry.status === "pending_payment" ? "Finish your registration" : "You're in"}</h2>${pill(ENTRY[entry.status], entry.status === "confirmed" ? "var(--lime)" : "var(--coral)")}</div>
       ${teamSize(e) > 1 ? `<span class="muted small">${esc(entry.teamName)}</span>` : ""}
-      ${entry.status === "pending_payment" ? `<p class="small muted" style="margin:0">Entry fee ${money(d.myPriceCents)}, paid securely by card and sent to the organizer.</p><button class="btn" data-act="pay" data-id="${esc(entry.id)}">Pay ${money(d.myPriceCents)}</button>` : ""}
+      ${entry.status === "pending_payment" ? `<p class="small muted" style="margin:0">Entry fee ${money(d.myPriceCents)}. Your spot is confirmed once it's paid.</p><a class="btn" href="#/entries/${esc(entry.id)}/pay">How to pay</a>` : ""}
       ${["confirmed", "waitlisted", "pending_payment"].includes(entry.status) && e.status !== "completed" ? `<button class="btn secondary" data-act="withdraw" data-id="${esc(e.id)}">Withdraw</button>` : ""}</div>`;
   } else if (e.status === "open") {
     const full = d.entries.length >= e.capacity;
@@ -708,7 +708,7 @@ function organizerCard(d) {
   const running = d.rounds.find((r) => r.status === "in_progress"), next = d.rounds.find((r) => r.status === "upcoming");
   const btns = [];
   if (e.status === "draft") {
-    if (isPaid(e) && !state.me.payouts.ready) btns.push(`<p class="small muted" style="margin:0">Paid events need a payout account so entry fees reach you.</p><a class="btn secondary" href="#/payouts">Set up payouts</a>`);
+    if (isPaid(e) && !state.me.payouts.ready) btns.push(`<p class="small muted" style="margin:0">Choose how players pay you before you open a paid event.</p><a class="btn secondary" href="#/payouts">Payment settings</a>`);
     btns.push(`<button class="btn" data-act="ev" data-op="publish">Open registration</button>`);
   }
   if (individual(e.style)) {
@@ -868,6 +868,7 @@ function playersPane(d) {
   const row = (en) => `<div class="card row between"><span class="row" style="gap:10px"><span class="row" style="gap:0">${en.playerIds.map((p) => avatar(d.players[p], 32)).join("")}</span>
     <span><b>${esc(teamSize(e) === 1 ? fullName(d.players, en.playerIds[0]) : en.teamName)}</b><br><span class="small muted">${en.playerIds.map((p) => esc(ratingLine(d.players[p]))).join(" · ")}</span></span></span>
     <span class="row">${en.status !== "confirmed" ? `<span class="small" style="color:var(--coral)">${ENTRY[en.status]}</span>` : ""}${en.comped ? `<span class="small muted">comped</span>` : ""}
+    ${d.isManager && en.status === "pending_payment" ? `<button class="btn secondary" data-act="mark-paid" data-id="${esc(en.id)}">Mark paid</button>` : ""}
     ${d.isManager && en.status === "confirmed" && isPaid(e) && !en.comped ? `<button class="btn danger" data-act="refund" data-id="${esc(en.id)}">Refund</button>` : ""}</span></div>`;
   return `<h2>${d.entries.length} ${teamSize(e) === 1 ? "players" : "teams"}</h2><div class="grid">${d.entries.map(row).join("")}</div>
     ${d.waitlist.length ? `<h2>Waitlist</h2><div class="grid">${d.waitlist.map(row).join("")}</div>` : ""}`;
@@ -887,8 +888,8 @@ function registerPage(d) {
       ${size === 1 ? (individual(e.style) ? `<p class="card small muted">Sign up on your own. PickleHeat puts you in a heat each round and rotates your partners.</p>` : "")
         : `<div class="card stack"><b class="small muted">${size === 2 ? "Partner's DUPR ID" : "Teammates' DUPR IDs"}</b>${Array.from({ length: size - 1 }, (_, i) => `<input name="p${i}" required placeholder="${LIVE ? "DUPR ID" : `Try ${["DEMO-PR04", "DEMO-BR03", "DEMO-CH01"][i] ?? "a DUPR ID"}`}" autocapitalize="characters">`).join("")}
           <span class="small muted">Partners need PickleHeat with DUPR connected.</span><input name="teamName" placeholder="Team name (optional)"></div>`}
-      ${d.myPriceCents > 0 ? `<div class="card row between"><span class="muted">Entry fee</span><b class="num">${money(d.myPriceCents)}</b></div><p class="small muted">Paid securely by card through Stripe, straight to the organizer's account. Refunds follow the organizer's policy.</p>` : ""}
-      <button class="btn block" type="submit" ${fits ? "" : "disabled"}>${d.entries.length >= e.capacity ? "Join waitlist" : d.myPriceCents > 0 ? `Register &amp; pay ${money(d.myPriceCents)}` : "Register"}</button>
+      ${d.myPriceCents > 0 ? `<div class="card row between"><span class="muted">Entry fee</span><b class="num">${money(d.myPriceCents)}</b></div><p class="small muted">${d.payment?.card && d.payment.direct ? "Pay by card, or pay the organizer directly. You choose next." : d.payment?.direct ? "You pay the organizer directly. We'll show you how next." : "Paid securely by card through Stripe, to the organizer's own account."} ${esc(refundLine(d.payment) || "Refunds follow the organizer's policy.")}</p>` : ""}
+      <button class="btn block" type="submit" ${fits ? "" : "disabled"}>${d.entries.length >= e.capacity ? "Join waitlist" : d.myPriceCents > 0 && d.payment?.card && !d.payment.direct ? `Register &amp; pay ${money(d.myPriceCents)}` : "Register"}</button>
     </form></div>`;
 }
 
@@ -897,7 +898,7 @@ async function submitRegister(form) {
   const partnerDuprIds = [...fd.keys()].filter((k) => /^p\d$/.test(k)).map((k) => String(fd.get(k)).trim().toUpperCase());
   const r = await run(() => api("POST", `/v1/events/${encodeURIComponent(d.event.id)}/register?client=web`, { partnerDuprIds, teamName: fd.get("teamName") || undefined }));
   if (!r) return;
-  if (r.payOnWeb && r.entry.status === "pending_payment") return pay(r.entry.id, r.checkoutUrl);
+  if (r.payOnWeb && r.entry.status === "pending_payment") return r.checkoutUrl ? pay(r.entry.id, r.checkoutUrl) : go(`#/entries/${r.entry.id}/pay`);
   toast(r.entry.status === "waitlisted" ? "You're on the waitlist. We'll tell you if a spot opens." : "You're in!", true);
   go(`#/events/${d.event.id}`);
 }
@@ -912,24 +913,73 @@ async function pay(entryId, checkoutUrl) {
   if (url) location.href = url;
 }
 
-/** #/entries/<id>/pay — the link the iPhone app and notifications open. */
-async function payEntry(parts) {
+/** #/entries/<id>/pay — the link the iPhone app and notifications open. Shows the ways this organizer takes payment. */
+async function payEntry(parts, params) {
   const id = parts[0];
-  view.innerHTML = `<div class="stack" style="max-width:480px;margin:40px auto;text-align:center"><div class="spinner"></div><p class="muted">Opening secure checkout…</p></div>`;
-  await pay(id);
+  const p = await run(() => api("GET", `/v1/entries/${encodeURIComponent(id)}/payment`));
+  if (!p) return (view.innerHTML = empty("Entry not found", "It may have been withdrawn."));
+  if (p.entry.status !== "pending_payment") { if (params?.get("paid") === "1") toast("Payment received. You're in!", true); return go(`#/events/${p.eventId}`); }
+  if (params?.get("paid") === "1") toast("Stripe is still confirming your payment. Check back in a minute.", true);
+  const policy = refundLine(p);
+  view.innerHTML = `<div class="stack" style="max-width:520px;margin:0 auto"><a class="small" href="#/events/${esc(p.eventId)}">‹ Back to event</a>
+    <div class="card stack"><h1 style="font-size:28px">${esc(p.eventName)}</h1><div class="row between"><span class="muted">Entry fee</span><b class="num" style="font-size:24px">${money(p.amountCents)}</b></div></div>
+    ${p.card ? `<div class="card stack"><h3>Pay by card</h3><span class="small muted">Secure checkout by Stripe. Your spot is confirmed right away.</span><button class="btn" data-act="pay" data-id="${esc(id)}">Pay ${money(p.amountCents)}</button></div>` : ""}
+    ${p.direct ? `<div class="card stack"><h3>Pay ${esc(p.organizerName)} directly</h3><p style="margin:0;white-space:pre-wrap;overflow-wrap:anywhere">${esc(p.direct)}</p><span class="small muted">Your spot is held. ${esc(p.organizerName)} confirms it when the money arrives.</span></div>` : ""}
+    ${!p.card && !p.direct ? `<div class="card">The organizer isn't taking payments right now. Message them in the event chat.</div>` : ""}
+    ${policy ? `<div class="card stack" style="gap:4px"><h3>Refunds</h3><span class="small muted">${esc(policy)}</span></div>` : ""}</div>`;
 }
 
-// ---------- payouts (organizers) ----------
+// ---------- payment settings (organizers) ----------
+const cardFee = (cents) => Math.round(cents * 0.029) + 30; // Stripe's standard US card price
+const REFUNDS = ["Full refund up to two weeks before the first day.", "Full refund up to two days before the first day.", "No refunds after registration closes, except for injury."];
+const refundLine = (p) => [p?.refundPolicy, p?.keepCardFee && p?.card ? "Card refunds are minus Stripe's card fee." : ""].filter(Boolean).join(" ");
+
 async function payouts(_parts, params) {
   const s = await run(() => api("GET", "/v1/payouts/status"));
-  if (params.get("status") === "done") toast(s?.ready ? "Payouts are set up." : "Almost there: Stripe is still checking your details.", !!s?.ready);
+  if (!s) return;
+  if (params.get("status") === "done") toast(s.ready ? "Stripe is connected." : "Almost there: Stripe is still checking your details.", s.ready);
   await refreshMe();
-  view.innerHTML = `<div class="stack" style="max-width:560px;margin:0 auto"><h1>Getting paid</h1>
-    <div class="card stack"><p class="muted" style="margin:0">Entry fees for your events are paid by card on this website and go straight to your own Stripe account. PickleHeat never holds your money.</p>
-      ${s?.ready ? `<div class="row" style="color:var(--lime)"><b>✓ Payout account ready</b></div>${LIVE ? `<button class="btn secondary" data-act="payout-dashboard">Open Stripe dashboard</button>` : ""}`
-        : `<button class="btn" data-act="payout-onboard">${s?.linked ? "Finish payout setup" : "Set up payouts with Stripe"}</button>`}
-      ${LIVE ? "" : `<p class="small muted" style="margin:0">Demo mode: setup completes instantly and nothing is charged.</p>`}</div>
+  state.payFee = s.fee;
+  const v = s.settings;
+  const stripe = !s.available ? `<p class="small muted" style="margin:0">Card payments aren't available on PickleHeat yet. Players can pay you directly for now.</p>`
+    : s.ready ? `<div class="row between wrap"><b style="color:var(--lime)">✓ Stripe connected</b>${LIVE ? `<button class="btn secondary" type="button" data-act="payout-dashboard">Open Stripe</button>` : ""}</div>`
+      : `<button class="btn" type="button" data-act="payout-onboard">${s.linked ? "Finish connecting Stripe" : "Connect Stripe"}</button>
+        <p class="small muted" style="margin:0">${LIVE ? "You'll need your bank details and ID. It takes about ten minutes, and you come back here after." : "Demo mode: this completes instantly and nothing is charged."}</p>`;
+  view.innerHTML = `<div class="stack" style="max-width:600px;margin:0 auto"><h1>Payment settings</h1>
+    <p class="muted" style="margin:0">How players pay you for your leagues and tournaments. Free events don't need any of this.</p>
+    <form class="stack" data-form="pay-settings">
+      <div class="card stack"><label class="check"><input type="checkbox" name="card" ${v.card ? "checked" : ""}> <b>Card payments online</b></label>
+        <p class="small muted" style="margin:0">Players pay when they register. The money goes to your own Stripe account, and Stripe takes its card fee (2.9% + 30¢) from it. Refunds and disputes are yours to handle.</p>
+        ${stripe}</div>
+      <div class="card stack"><label class="check"><input type="checkbox" name="direct" ${v.direct ? "checked" : ""}> <b>Players pay me directly</b></label>
+        <p class="small muted" style="margin:0">Venmo, Zelle or cash. There's no fee from PickleHeat. Their spot is held, and you tap Mark paid when the money arrives.</p>
+        <label>How to pay you<textarea name="directNote" rows="2" maxlength="300" placeholder="Venmo @your-name, or cash at the first match">${esc(v.directNote)}</textarea></label></div>
+      <div class="card stack"><h3>Refund policy</h3>
+        <label>Players see this before they pay<textarea name="refundPolicy" id="refund-policy" rows="3" maxlength="500" placeholder="For example: full refund up to two weeks before the first day">${esc(v.refundPolicy)}</textarea></label>
+        <div class="row wrap" style="gap:6px">${REFUNDS.map((r, i) => `<button class="btn secondary" type="button" style="font-size:13px;padding:8px 12px" data-act="refund-preset" data-i="${i}">${["Two weeks", "Two days", "Injury only"][i]}</button>`).join("")}</div>
+        <label class="check"><input type="checkbox" name="keepCardFee" ${v.keepCardFee ? "checked" : ""}> Keep Stripe's card fee when I refund a card payment</label></div>
+      <button class="btn block" type="submit">Save</button></form>
+    <div class="card stack"><h3>What you'll receive</h3>
+      <label style="max-width:200px">Entry fee ($)<input type="number" min="1" step="1" value="25" data-change="fee-calc"></label>
+      <div id="fee-calc">${feeTable(2500, s.fee)}</div></div>
     <a class="btn secondary" href="#/events?tab=mine">Back to my events</a></div>`;
+}
+
+function feeTable(cents, fee) {
+  if (!(cents >= 100)) return `<p class="small muted" style="margin:0">Enter a fee of $1 or more.</p>`;
+  const ours = Math.min(cents - 1, Math.round((cents * fee.percent) / 100) + fee.cents), stripe = cardFee(cents);
+  const line = (a, b, strong) => `<div class="row between"${strong ? "" : ` style="color:var(--muted)"`}><span>${a}</span><b class="num">${b}</b></div>`;
+  return `<div class="stack" style="gap:6px">${line("Player pays by card", money(cents))}${line("Stripe's card fee", "−" + money(stripe))}${line("PickleHeat fee", ours ? "−" + money(ours) : "None")}${line("You receive", money(Math.max(0, cents - ours - stripe)), true)}
+    <span class="small muted">Paid to you directly, you receive all ${money(cents)}. Some cards, such as cards from other countries, cost more.</span></div>`;
+}
+
+async function savePaySettings(form) {
+  const fd = new FormData(form), on = (k) => fd.get(k) === "on";
+  const s = await run(() => api("PUT", "/v1/payouts/settings", { card: on("card"), direct: on("direct"), directNote: fd.get("directNote"), refundPolicy: fd.get("refundPolicy"), keepCardFee: on("keepCardFee") }));
+  if (!s) return;
+  await refreshMe();
+  toast(state.me.payouts.ready ? "Saved. You can open paid events." : on("card") ? "Saved. Connect Stripe to start taking cards." : "Saved. Turn on a way to pay before opening a paid event.", state.me.payouts.ready);
+  route();
 }
 
 // ---------- clubs ----------
@@ -994,7 +1044,7 @@ async function create(parts, params) {
     <label class="check"><input type="checkbox" name="duprPlusOnly"> DUPR+ members only</label>
     <div id="dupr-club"></div>
     <div class="form2"><label>Entry fee per player ($)<input type="number" step="1" min="0" name="fee" value="0"></label>${clubs.length ? `<label>Club member price ($, optional)<input type="number" step="1" min="0" name="memberFee"></label>` : ""}</div>
-    ${state.me.payouts.ready ? `<p class="small" style="color:var(--lime)">✓ Entry fees go to your payout account.</p>` : `<p class="small muted">Charging a fee? <a href="#/payouts">Set up payouts</a> first so the money reaches you.</p>`}
+    ${state.me.payouts.ready ? `<p class="small" style="color:var(--lime)">✓ You're set up to charge entry fees. <a href="#/payouts">Payment settings</a></p>` : `<p class="small muted">Charging a fee? Choose how players pay you in <a href="#/payouts">Payment settings</a> first.</p>`}
     <label class="check"><input type="checkbox" name="openNow" checked> Open registration now</label>
     <button class="btn block" type="submit">Create</button></form>`;
   // Only clubs where DUPR says this player is a director or organizer.
@@ -1017,7 +1067,7 @@ async function submitCreate(form) {
   const r = await run(() => api("POST", "/v1/events", body));
   if (!r) return;
   if (fd.get("openNow") === "on") {
-    if (isPaid(r.event) && !state.me.payouts.ready) toast("Saved as a draft. Set up payouts, then open registration.", true);
+    if (isPaid(r.event) && !state.me.payouts.ready) toast("Saved as a draft. Choose how players pay you in Payment settings, then open registration.", true);
     else await run(() => api("POST", `/v1/events/${r.event.id}/publish`));
   }
   go(`#/events/${r.event.id}`);
@@ -1094,7 +1144,7 @@ async function profile() {
       <button class="btn secondary" data-act="geo">Use my current location</button>
       <label>Search within <span id="dist-label">${Math.round(u.maxDistanceMiles)}</span> miles<input type="range" min="10" max="300" step="5" value="${u.maxDistanceMiles}" data-change="distance" style="height:auto;padding:0"></label>
       <span class="small muted">${u.lat != null ? "Home area set." : "Set your area to get tournament picks."}</span></div>
-    <div class="card stack"><h3>Getting paid (organizers)</h3>${me.payouts.ready ? `<b style="color:var(--lime)">✓ Payout account linked</b>` : ""}<a class="btn secondary" href="#/payouts">${me.payouts.ready ? "Manage payouts" : "Set up payouts"}</a></div>
+    <div class="card stack"><h3>Getting paid (organizers)</h3>${me.payouts.ready ? `<b style="color:var(--lime)">✓ Ready to charge entry fees</b>` : ""}<a class="btn secondary" href="#/payouts">Payment settings</a></div>
     <div class="card stack"><a href="../privacy.html">Privacy Policy</a><a href="../support.html">Support</a>
       ${LIVE ? "" : `<span class="small muted">Demo mode: sample data in this browser only. <button class="link" data-act="demo-reset">Reset the demo</button></span>`}
       <button class="btn secondary" data-act="signout">Sign out</button><button class="btn danger" data-act="delete-account">Delete account</button></div></div>`;
@@ -1215,11 +1265,13 @@ const actions = {
   "club-join": async (el) => { if (await run(() => api("POST", `/v1/clubs/${encodeURIComponent(el.dataset.id)}/join`))) route(); },
   "club-leave": async (el) => { if (confirm("Leave this club?") && (await run(() => api("POST", `/v1/clubs/${encodeURIComponent(el.dataset.id)}/leave`)))) route(); },
   "club-role": async (el) => { if (await run(() => api("PATCH", `/v1/clubs/${encodeURIComponent(el.dataset.id)}/members/${encodeURIComponent(el.dataset.user)}`, { role: el.dataset.role }))) route(); },
+  "mark-paid": async (el) => { if (confirm("Confirm this entry? Do this only once you have the money.") && (await run(() => api("POST", `/v1/events/${encodeURIComponent(state.detail.event.id)}/entries/${encodeURIComponent(el.dataset.id)}/paid`)))) { toast("Marked as paid. They're in.", true); route(); } },
+  "refund-preset": (el) => { document.getElementById("refund-policy").value = REFUNDS[Number(el.dataset.i)]; },
   "payout-onboard": async () => {
     const r = await run(() => api("POST", "/v1/payouts/onboard"));
     if (!r) return;
     if (LIVE) location.href = r.url;
-    else { await api("GET", "/v1/payouts/status"); toast("Payouts linked (demo).", true); route(); }
+    else { await api("GET", "/v1/payouts/status"); toast("Stripe connected (demo).", true); route(); }
   },
   "payout-dashboard": async () => { const r = await run(() => api("POST", "/v1/payouts/dashboard")); if (r) window.open(r.url, "_blank", "noopener"); },
   "dupr-sync": async () => { if ((state.me = (await run(() => api("POST", "/v1/dupr/sync"))) ?? state.me)) { state.form = null; toast("Synced with DUPR.", true); route(); } },
@@ -1248,6 +1300,7 @@ const forms = {
   },
   score: submitScore,
   register: submitRegister,
+  "pay-settings": savePaySettings,
   create: submitCreate,
   club: async (form) => {
     const fd = new FormData(form);
@@ -1308,6 +1361,7 @@ document.addEventListener("change", async (ev) => {
   }
 });
 document.addEventListener("input", (ev) => {
+  if (ev.target.dataset?.change === "fee-calc") document.getElementById("fee-calc").innerHTML = feeTable(Math.round(Number(ev.target.value) * 100), state.payFee);
   if (ev.target.dataset?.change === "distance") document.getElementById("dist-label").textContent = ev.target.value;
 });
 

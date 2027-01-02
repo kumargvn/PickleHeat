@@ -1,6 +1,8 @@
 // The PickleHeat API. Pure request → response; all outside services come in through Deps.
 
 import { clubChoices, forgetDupr } from "./services/duprAccess";
+import { ensurePayout, payoutFor, refreshPayout } from "./services/payouts";
+import { saveSettings, settingsFor } from "./services/paymentSettings";
 import { formScore, insights } from "./domain/form";
 import { recommend } from "./domain/recommend";
 import type { TournamentListing } from "./domain/types";
@@ -11,7 +13,7 @@ import { CORS_HEADERS, HttpError, Router, html, json, numIn, oneOf, optNumIn, op
 import type { Deps, User } from "./ports";
 import { deleteAccount, forgotPassword, handoffLink, redeemHandoff, resetPassword, sendVerification, session, signInWithApple, signInWithGoogle, signInWithPassword, signUpWithPassword, userFromRequest, verifyEmail } from "./services/auth";
 import { applyRatingWebhook, linkDupr, pullHistory, reviewQueue, submitToDupr, withdrawFromDupr } from "./services/duprSync";
-import { canSeeEvent, createEvent, eventFromBody, FORMATS, generateSchedule, markFailed, markPaid, publishEvent, refundEntry, register, requireEvent, startCheckout, withdraw } from "./services/events";
+import { canSeeEvent, createEvent, eventFromBody, FORMATS, generateSchedule, markFailed, markPaid, publishEvent, refundEntry, markPaidDirect, checkEntryPaid, paymentFor, register, requireEvent, startCheckout, withdraw } from "./services/events";
 import { addInvites, parseInviteCsv } from "./services/invites";
 import { acceptSub, cancelSub, closeRound, eventStats, rankings, requestSub, requireRound, roundView, setAttendance, startRound } from "./services/leagues";
 import { confirmScore, deleteResult, reportScore, requireMatch } from "./services/matches";
@@ -360,6 +362,13 @@ export function buildRouter(): Router<Ctx> {
     return json({ entry: await refundEntry(deps, ev, p.entryId) });
   });
 
+  r.on("POST", "/v1/events/:id/entries/:entryId/paid", async (req, { deps }, p) => {
+    const user = await auth(req, deps);
+    const ev = await requireEvent(deps, p.id);
+    await requireManager(deps, ev, user.id);
+    return json({ entry: await markPaidDirect(deps, ev, p.entryId, user) });
+  });
+
   r.on("POST", "/v1/events/:id/invites", async (req, { deps }, p) => {
     const user = await auth(req, deps);
     const ev = await requireEvent(deps, p.id);
@@ -541,30 +550,45 @@ export function buildRouter(): Router<Ctx> {
     return json({ url: await startCheckout(deps, ev, entry, user) });
   });
 
+  r.on("GET", "/v1/entries/:id/payment", async (req, { deps }, p) => {
+    const user = await auth(req, deps);
+    const entry = await db(deps).entries.get(p.id);
+    if (!entry || !entry.playerIds.includes(user.id)) throw new HttpError(404, "Entry not found", "not_found");
+    return json(await paymentFor(deps, await requireEvent(deps, entry.eventId), await checkEntryPaid(deps, entry)));
+  });
+
+  /** The organizer's Payment settings page. */
+  async function paymentPage(deps: Deps, userId: string) {
+    const acct = await payoutFor(deps, userId);
+    const fresh = acct && deps.payments.enabled ? await refreshPayout(deps, acct) : null;
+    return {
+      available: deps.payments.enabled, linked: !!fresh, ready: !!fresh?.chargesEnabled,
+      settings: await settingsFor(deps, userId),
+      fee: { percent: deps.config.platformFeeBps / 100, cents: deps.config.platformFeeFixedCents },
+    };
+  }
+
   r.on("POST", "/v1/payouts/onboard", async (req, { deps }) => {
     const user = await auth(req, deps);
-    let acct = await db(deps).payouts.get(user.id);
-    if (!acct) {
-      const id = await deps.payments.createAccount(user);
-      acct = { id: user.id, userId: user.id, provider: deps.payments.name, providerAccountId: id, chargesEnabled: false, payoutsEnabled: false, detailsSubmitted: false };
-      await db(deps).payouts.put(acct);
-    }
+    const acct = await ensurePayout(deps, user);
     const back = `${deps.config.webAppUrl}#/payouts`;
     return json({ url: await deps.payments.onboardingLink(acct.providerAccountId, `${back}?status=done`, `${back}?status=retry`) });
   });
 
   r.on("GET", "/v1/payouts/status", async (req, { deps }) => {
     const user = await auth(req, deps);
-    const acct = await db(deps).payouts.get(user.id);
-    if (!acct) return json({ linked: false, ready: false });
-    const status = await deps.payments.accountStatus(acct.providerAccountId);
-    await db(deps).payouts.put({ ...acct, ...status });
-    return json({ linked: true, ready: status.chargesEnabled });
+    return json(await paymentPage(deps, user.id));
+  });
+
+  r.on("PUT", "/v1/payouts/settings", async (req, { deps }) => {
+    const user = await auth(req, deps);
+    await saveSettings(deps, user.id, await readJson<Record<string, unknown>>(req));
+    return json(await paymentPage(deps, user.id));
   });
 
   r.on("POST", "/v1/payouts/dashboard", async (req, { deps }) => {
     const user = await auth(req, deps);
-    const acct = await db(deps).payouts.get(user.id);
+    const acct = await payoutFor(deps, user.id);
     if (!acct) throw new HttpError(409, "No payout account yet", "payouts_required");
     return json({ url: await deps.payments.dashboardLink(acct.providerAccountId) });
   });

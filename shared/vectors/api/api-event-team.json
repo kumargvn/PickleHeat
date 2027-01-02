@@ -460,6 +460,7 @@
  "rounds": [],
  "currentRoundId": null,
  "chatId": "id00285",
+ "payment": null,
  "money": null,
  "invites": [],
  "joinUrl": "https://demo.pickleheat.app/app/#/join/id00280",

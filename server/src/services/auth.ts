@@ -224,6 +224,7 @@ export async function deleteAccount(deps: Deps, userId: string): Promise<void> {
   if (u?.email) await d.credentials.delete(u.email.toLowerCase());
   await forgetDupr(deps, userId);
   await d.payouts.delete(userId);
+  await d.paymentSettings.delete(userId);
   for (const m of await d.members.find({ userId })) await d.members.delete(m.id);
   for (const n of await d.notifications.find({ userId })) await d.notifications.delete(n.id);
   for (const dev of await d.devices.find({ userId })) await d.devices.delete(dev.id);

@@ -288,7 +288,9 @@ export class DuprHttpProvider implements RatingProvider {
   }
 
   async confirmRating(update: RatingUpdate): Promise<RatingUpdate> {
-    const r = (await this.partnerCall(DUPR_PATHS.player(update.duprId), "GET")).result?.ratings ?? {};
+    const r = (await this.partnerCall(DUPR_PATHS.player(update.duprId), "GET")).result?.ratings;
+    // No ratings at all is a bad reply, not an unrated player (DUPR says "NR" for that).
+    if (!r) throw new Error("DUPR's reply had no ratings");
     return {
       duprId: update.duprId,
       doublesRating: num(r.doubles),

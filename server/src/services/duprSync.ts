@@ -8,7 +8,7 @@ import { requireClubRole, requireEntitlement } from "./duprAccess";
 import { localDate, zoneFor } from "../domain/localDate";
 import { db } from "../db";
 import { HttpError } from "../http";
-import type { Deps, DuprLink, DuprStatus, Match, PickleHeatEvent } from "../ports";
+import type { RatingUpdate, Deps, DuprLink, DuprStatus, Match, PickleHeatEvent } from "../ports";
 import { applyInvitesForUser } from "./invites";
 import { playerInfo, requireManager, type PlayerInfo } from "./people";
 import { notify } from "./social";
@@ -57,7 +57,10 @@ export async function pullHistory(deps: Deps, link: DuprLink): Promise<DuprLink>
   const fresh = await ensureFreshToken(deps, link);
   const matches = await deps.dupr.matchHistory(fresh);
   await db(deps).history.put({ id: fresh.userId, matches });
-  const updated = { ...fresh, matchesSyncedAt: deps.now().toISOString() };
+  // Also picks up a rating change whose webhook never came. If DUPR can't say, the saved rating stays.
+  const { duprId, doublesRating, singlesRating, doublesReliability, singlesReliability } = fresh;
+  const rating = await deps.dupr.confirmRating({ duprId, doublesRating, singlesRating, doublesReliability, singlesReliability }).then((u) => ratingFields(deps, u), () => ({}));
+  const updated = { ...fresh, ...rating, matchesSyncedAt: deps.now().toISOString() };
   await db(deps).dupr.put(updated);
   return updated;
 }
@@ -79,17 +82,21 @@ export async function applyRatingWebhook(deps: Deps, body: unknown): Promise<num
     if (!link) continue;
     const u = await deps.dupr.confirmRating(heard).catch((e) => void console.warn("DUPR rating check failed", (e as Error).message));
     if (!u) continue;
-    await db(deps).dupr.put({
-      ...link,
-      doublesRating: u.doublesRating ?? link.doublesRating,
-      singlesRating: u.singlesRating ?? link.singlesRating,
-      doublesReliability: u.doublesReliability ?? link.doublesReliability,
-      singlesReliability: u.singlesReliability ?? link.singlesReliability,
-      ratingUpdatedAt: deps.now().toISOString(),
-    });
+    await db(deps).dupr.put({ ...link, ...ratingFields(deps, u) });
     n++;
   }
   return n;
+}
+
+/** What DUPR says now, blanks included: a player whose rated matches were removed is unrated again. */
+function ratingFields(deps: Deps, u: RatingUpdate) {
+  return {
+    doublesRating: u.doublesRating,
+    singlesRating: u.singlesRating,
+    doublesReliability: u.doublesReliability ?? null,
+    singlesReliability: u.singlesReliability ?? null,
+    ratingUpdatedAt: deps.now().toISOString(),
+  };
 }
 
 async function duprIds(deps: Deps, players: string[]): Promise<string[] | null> {

@@ -1,0 +1,63 @@
+name: Stripe account
+
+# Run by hand from the Actions tab to connect, change or switch off the Stripe account PickleHeat takes
+# payments with. It checks the keys first and changes nothing if they're wrong. No code change or deploy needed.
+#
+# Repository secrets: STRIPE_TEST_SECRET_KEY, STRIPE_TEST_WEBHOOK_SECRET,
+#                     STRIPE_LIVE_SECRET_KEY, STRIPE_LIVE_WEBHOOK_SECRET
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Which Stripe keys to use"
+        type: choice
+        options: [test, live, "off"]
+        default: test
+      only_check:
+        description: "Only check the keys, don't change the live site"
+        type: boolean
+        default: false
+      fee_percent:
+        description: "PickleHeat's fee, percent of each entry (empty: keep the current one)"
+        default: ""
+      fee_cents:
+        description: "Plus a fixed fee in cents (empty: keep the current one)"
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency: stripe-account
+
+jobs:
+  stripe:
+    name: Check and apply
+    if: github.ref == 'refs/heads/main' || inputs.only_check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+      - run: bun install
+      - name: Check the Stripe account
+        env:
+          STRIPE_MODE: ${{ inputs.mode }}
+          STRIPE_SECRET_KEY: ${{ inputs.mode == 'live' && secrets.STRIPE_LIVE_SECRET_KEY || inputs.mode == 'test' && secrets.STRIPE_TEST_SECRET_KEY || '' }}
+          STRIPE_WEBHOOK_SECRET: ${{ inputs.mode == 'live' && secrets.STRIPE_LIVE_WEBHOOK_SECRET || inputs.mode == 'test' && secrets.STRIPE_TEST_WEBHOOK_SECRET || '' }}
+          FEE_PERCENT: ${{ inputs.fee_percent }}
+          FEE_CENTS: ${{ inputs.fee_cents }}
+        run: bun run scripts/stripe.ts "$RUNNER_TEMP/stripe.json"
+      - name: Use it on the live site
+        if: ${{ !inputs.only_check }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: bunx wrangler secret bulk "$RUNNER_TEMP/stripe.json"
+      - name: Remove the temporary file
+        if: always()
+        run: rm -f "$RUNNER_TEMP/stripe.json"

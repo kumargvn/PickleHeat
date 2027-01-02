@@ -10,6 +10,8 @@ import { db } from "../db";
 import { HttpError, isoDate, numIn, oneOf, optNumIn, optStr, str } from "../http";
 import { INDIVIDUAL_STYLES, type Deps, type Entry, type EventStyle, type Match, type Payment, type PickleHeatEvent, type User } from "../ports";
 import { canManage, clubRole, playerInfo } from "./people";
+import { requireSamePlatform } from "./payouts";
+import { cardFeeCents, requireWayToPay, settingsFor, waysToPay } from "./paymentSettings";
 import { addChatMembers, createChat, notify, removeChatMember } from "./social";
 
 export const FORMATS = ["doubles", "mixed", "singles", "mlp", "trips"] as const;
@@ -18,7 +20,8 @@ export const STYLES = ["flex_ladder", "scramble", "round_robin", "pools_playoffs
 export const isIndividual = (ev: Pick<PickleHeatEvent, "style">) => INDIVIDUAL_STYLES.includes(ev.style);
 
 export function platformFee(deps: Deps, amountCents: number): number {
-  return Math.round((amountCents * deps.config.platformFeeBps) / 10_000);
+  if (amountCents <= 0) return 0;
+  return Math.min(amountCents - 1, Math.round((amountCents * deps.config.platformFeeBps) / 10_000) + deps.config.platformFeeFixedCents);
 }
 
 export async function requireEvent(deps: Deps, id: string): Promise<PickleHeatEvent> {
@@ -97,9 +100,7 @@ export async function createEvent(deps: Deps, user: User, body: any): Promise<Pi
 export async function publishEvent(deps: Deps, ev: PickleHeatEvent): Promise<PickleHeatEvent> {
   if (ev.status !== "draft") return ev;
   if (ev.feeCents > 0 || (ev.memberFeeCents ?? 0) > 0) {
-    const acct = await db(deps).payouts.get(ev.organizerId);
-    const ready = acct && (acct.chargesEnabled || (await deps.payments.accountStatus(acct.providerAccountId)).chargesEnabled);
-    if (!ready) throw new HttpError(409, "Set up payouts on the PickleHeat website before opening a paid event", "payouts_required");
+    await requireWayToPay(deps, ev.organizerId, "Choose how players pay you on the PickleHeat website before opening a paid event");
   }
   const updated: PickleHeatEvent = { ...ev, status: "open" };
   await db(deps).events.put(updated);
@@ -188,6 +189,7 @@ export async function register(deps: Deps, ev: PickleHeatEvent, user: User, part
   const full = entries.filter(active).length >= ev.capacity;
   let amount = 0;
   for (const id of playerIds) amount += await priceFor(deps, ev, id);
+  const ways = amount > 0 ? await requireWayToPay(deps, ev.organizerId, "The organizer hasn't finished setting up payments yet") : null;
 
   const entry: Entry = {
     id: deps.newId(),
@@ -204,19 +206,20 @@ export async function register(deps: Deps, ev: PickleHeatEvent, user: User, part
   if (partnerIds.length) {
     await notify(deps, partnerIds, { kind: "registered", title: `${info[user.id].name} registered you`, body: `${ev.name}: team ${entry.teamName}${entry.status === "waitlisted" ? " (waitlist)" : ""}.`, link: `events/${ev.id}` });
   }
-  const checkoutUrl = entry.status === "pending_payment" && client === "web" ? await startCheckout(deps, ev, entry, user) : null;
+  // With more than one way to pay, the website asks which.
+  const checkoutUrl = entry.status === "pending_payment" && client === "web" && ways?.card && !ways.direct ? await startCheckout(deps, ev, entry, user) : null;
   return { entry, amountCents: entry.status === "waitlisted" ? 0 : amount, payOnWeb: entry.status === "pending_payment", checkoutUrl };
 }
 
 /** Stripe Checkout for an entry (web only). Money goes to the organizer's linked account. */
 export async function startCheckout(deps: Deps, ev: PickleHeatEvent, entry: Entry, payer: User): Promise<string> {
   if (entry.status !== "pending_payment") throw new HttpError(409, "Nothing to pay for this entry", "invalid");
-  const acct = await db(deps).payouts.get(ev.organizerId);
-  if (!acct) throw new HttpError(409, "The organizer hasn't set up payouts yet", "payouts_required");
+  const acct = (await waysToPay(deps, ev.organizerId, true)).card;
+  if (!acct) throw new HttpError(409, "This organizer isn't taking card payments right now", "payouts_required");
   let amount = 0;
   for (const id of entry.playerIds) amount += await priceFor(deps, ev, id);
   const paymentId = deps.newId();
-  const back = `${deps.config.webAppUrl}#/events/${ev.id}`;
+  const back = `${deps.config.webAppUrl}#/entries/${entry.id}/pay`; // checks the payment, then goes on to the event
   const session = await deps.payments.createCheckout({
     amountCents: amount,
     applicationFeeCents: platformFee(deps, amount),
@@ -228,7 +231,7 @@ export async function startCheckout(deps: Deps, ev: PickleHeatEvent, entry: Entr
     metadata: { event_id: ev.id, entry_id: entry.id, payment_id: paymentId },
     customerEmail: payer.email,
   });
-  const payment: Payment = { id: paymentId, entryId: entry.id, eventId: ev.id, userId: payer.id, amountCents: amount, applicationFeeCents: platformFee(deps, amount), currency: ev.currency, provider: deps.payments.name, providerRef: session.id, status: "pending", createdAt: deps.now().toISOString() };
+  const payment: Payment = { id: paymentId, entryId: entry.id, eventId: ev.id, userId: payer.id, amountCents: amount, applicationFeeCents: platformFee(deps, amount), currency: ev.currency, provider: deps.payments.name, platform: deps.payments.account, accountId: acct.providerAccountId, providerRef: session.id, status: "pending", createdAt: deps.now().toISOString() };
   await db(deps).payments.put(payment);
   return session.url;
 }
@@ -245,6 +248,38 @@ export async function markPaid(deps: Deps, providerRef: string): Promise<void> {
     await onConfirmed(deps, ev, confirmed);
     await notify(deps, e.playerIds, { kind: "paid", title: "You're registered", body: `${ev.name}: payment received.`, link: `events/${ev.id}` });
   }
+}
+
+/** The organizer got the fee directly (Venmo, cash), so the spot is confirmed. */
+export async function markPaidDirect(deps: Deps, ev: PickleHeatEvent, entryId: string, by: User): Promise<Entry> {
+  const entry = await db(deps).entries.get(entryId);
+  if (!entry || entry.eventId !== ev.id) throw new HttpError(404, "Entry not found", "not_found");
+  if (entry.status !== "pending_payment") throw new HttpError(409, "Nothing is due for this entry", "invalid");
+  let amount = 0;
+  for (const id of entry.playerIds) amount += await priceFor(deps, ev, id);
+  const id = deps.newId();
+  await db(deps).payments.put({ id, entryId, eventId: ev.id, userId: by.id, amountCents: amount, applicationFeeCents: 0, currency: ev.currency, provider: "direct", providerRef: `direct-${id}`, status: "pending", createdAt: deps.now().toISOString() });
+  await markPaid(deps, `direct-${id}`);
+  return (await db(deps).entries.get(entryId))!;
+}
+
+/** Back from Stripe: confirm right away instead of waiting for the webhook. */
+export async function checkEntryPaid(deps: Deps, entry: Entry): Promise<Entry> {
+  if (entry.status !== "pending_payment") return entry;
+  for (const p of await db(deps).payments.find({ entryId: entry.id, status: "pending" })) {
+    if (p.platform !== deps.payments.account) continue;
+    if (await deps.payments.checkoutPaid(p.providerRef, p.accountId).catch(() => false)) { await markPaid(deps, p.providerRef); break; }
+  }
+  return (await db(deps).entries.get(entry.id))!;
+}
+
+/** What a player who owes a fee needs to see. */
+export async function paymentFor(deps: Deps, ev: PickleHeatEvent, entry: Entry) {
+  const w = await waysToPay(deps, ev.organizerId, true);
+  let amountCents = 0;
+  for (const id of entry.playerIds) amountCents += await priceFor(deps, ev, id);
+  const organizer = await db(deps).users.get(ev.organizerId);
+  return { entry, eventId: ev.id, eventName: ev.name, organizerName: organizer?.name ?? "the organizer", amountCents, card: !!w.card, direct: w.direct, refundPolicy: w.refundPolicy, keepCardFee: w.keepCardFee };
 }
 
 export async function markFailed(deps: Deps, providerRef: string): Promise<void> {
@@ -290,7 +325,11 @@ export async function refundEntry(deps: Deps, ev: PickleHeatEvent, entryId: stri
   if (!entry || entry.eventId !== ev.id) throw new HttpError(404, "Entry not found", "not_found");
   const payment = (await db(deps).payments.find({ entryId: entry.id, status: "paid" }))[0];
   if (payment) {
-    await deps.payments.refund(payment.providerRef);
+    if (payment.provider !== "direct") {
+      requireSamePlatform(deps, payment);
+      const keep = (await settingsFor(deps, ev.organizerId)).keepCardFee ? cardFeeCents(payment.amountCents) : 0;
+      await deps.payments.refund(payment.providerRef, payment.accountId, keep && keep < payment.amountCents ? payment.amountCents - keep : undefined);
+    }
     await db(deps).payments.put({ ...payment, status: "refunded" });
   }
   const updated = { ...entry, status: payment ? ("refunded" as const) : ("withdrawn" as const) };

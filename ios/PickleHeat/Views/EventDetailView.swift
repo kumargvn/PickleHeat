@@ -227,7 +227,7 @@ struct EventDetailView: View {
                 if entry.status == .pendingPayment {
                     Text("Entry fee \(money(d.myPriceCents)). Payment is handled on the PickleHeat website and goes to the organizer.")
                         .font(.system(size: 14)).foregroundStyle(Theme.muted)
-                    Button("Pay on pickleheat.app") {
+                    Button("Pay on the website") {
                         Task { if model.isDemo { await model.demoPay(entryID: entry.id); await load() } else { await model.openOnWeb("entries/\(entry.id)/pay") } }
                     }
                     .buttonStyle(PrimaryButtonStyle())
@@ -269,8 +269,8 @@ struct EventDetailView: View {
             }
             if e.status == .draft {
                 if e.isPaid && model.me?.payouts.ready != true {
-                    Text("Paid events need a payout account so entry fees reach you. Set it up on the PickleHeat website.").font(.system(size: 13)).foregroundStyle(Theme.muted)
-                    Button("Set up payouts") { Task { await model.setUpPayouts() } }.buttonStyle(SecondaryButtonStyle())
+                    Text("Choose how players pay you on the PickleHeat website before you open a paid event.").font(.system(size: 13)).foregroundStyle(Theme.muted)
+                    Button("Payment settings") { Task { await model.setUpPayouts() } }.buttonStyle(SecondaryButtonStyle())
                 }
                 Button("Open registration") { act { try await model.api.publish(e.id) } }.buttonStyle(PrimaryButtonStyle())
             }

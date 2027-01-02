@@ -308,6 +308,10 @@ export interface Payment extends Doc {
   applicationFeeCents: number;
   currency: string;
   provider: string;
+  /** PickleHeat's own Stripe account (and test or live) that took the payment. */
+  platform?: string;
+  /** The organizer's Stripe account the payment was made to. */
+  accountId?: string;
   providerRef: string;
   status: PaymentStatus;
   createdAt: string;
@@ -317,10 +321,25 @@ export interface Payment extends Doc {
 export interface PayoutAccount extends Doc {
   userId: string;
   provider: string;
+  /** PickleHeat's own Stripe account (and test or live) this link belongs to. */
+  platform?: string;
+  /** Links made under other Stripe accounts, by platform, for switching back. */
+  others?: Record<string, string>;
   providerAccountId: string;
   chargesEnabled: boolean;
   payoutsEnabled: boolean;
   detailsSubmitted: boolean;
+}
+
+/** id = userId. How an organizer takes entry fees. */
+export interface PaymentSettings extends Doc {
+  card: boolean;
+  direct: boolean;
+  /** Shown to players who owe a fee: "Venmo @sam-lee", "Cash at the court". */
+  directNote: string;
+  refundPolicy: string;
+  /** Card refunds return the fee minus what Stripe kept. */
+  keepCardFee: boolean;
 }
 
 export type ChatKind = "event" | "group" | "club" | "direct";
@@ -523,12 +542,18 @@ export type PaymentEvent =
 
 export interface PaymentProvider {
   readonly name: string;
+  /** Identifies PickleHeat's own payment account, for example "acct_123:test". */
+  readonly account: string;
+  /** False while payments are switched off: free events work, paid ones can't open. */
+  readonly enabled: boolean;
   createAccount(user: User): Promise<string>;
   onboardingLink(accountId: string, returnUrl: string, refreshUrl: string): Promise<string>;
   accountStatus(accountId: string): Promise<Pick<PayoutAccount, "chargesEnabled" | "payoutsEnabled" | "detailsSubmitted">>;
   dashboardLink(accountId: string): Promise<string>;
   createCheckout(req: CheckoutRequest): Promise<{ id: string; url: string }>;
-  refund(providerRef: string): Promise<void>;
+  refund(providerRef: string, accountId?: string, amountCents?: number): Promise<void>;
+  /** Asks whether a checkout was paid, in case its webhook is late or lost. */
+  checkoutPaid(providerRef: string, accountId?: string): Promise<boolean>;
   parseWebhook(rawBody: string, signatureHeader: string | null): Promise<PaymentEvent | null>;
 }
 
@@ -570,5 +595,7 @@ export interface AppConfig {
   appScheme: string;
   webAppUrl: string;
   platformFeeBps: number;
+  /** Added to the percentage on each paid entry, in cents. */
+  platformFeeFixedCents: number;
   allowDevAuth: boolean;
 }

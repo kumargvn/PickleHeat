@@ -1,7 +1,7 @@
 // Typed access to every collection.
 import type {
   Attendance, Chat, ChatRead, Club, ClubMember, Credential, Deps, Device, DuprHistory, DuprLink, EmailThrottle, Entry, Invite, Match,
-  Message, Notification, Payment, PayoutAccount, PickleHeatEvent, PlayGroup, Round, Store, SubRequest, UsedToken, User,
+  Message, Notification, Payment, PaymentSettings, PayoutAccount, PickleHeatEvent, PlayGroup, Round, Store, SubRequest, UsedToken, User,
 } from "./ports";
 
 export function collections(store: Store) {
@@ -21,6 +21,7 @@ export function collections(store: Store) {
     matches: store.collection<Match>("matches"),
     payments: store.collection<Payment>("payments"),
     payouts: store.collection<PayoutAccount>("payout_accounts"),
+    paymentSettings: store.collection<PaymentSettings>("payment_settings"),
     chats: store.collection<Chat>("chats"),
     messages: store.collection<Message>("messages"),
     reads: store.collection<ChatRead>("chat_reads"),

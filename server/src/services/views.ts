@@ -8,11 +8,14 @@ import type { Club, Deps, Entry, EntryStatus, Invite, Match, PickleHeatEvent, Ro
 import { isIndividual, priceFor } from "./events";
 import { teamResults } from "./matches";
 import { canManage, clubSummary, playerInfo, type ClubSummary, type PlayerInfo } from "./people";
+import { payoutFor } from "./payouts";
+import { waysToPay } from "./paymentSettings";
 import { unreadCounts } from "./social";
 
 export async function meView(deps: Deps, user: User) {
   const link = await db(deps).dupr.get(user.id);
-  const payout = await db(deps).payouts.get(user.id);
+  const payout = await payoutFor(deps, user.id);
+  const ways = await waysToPay(deps, user.id);
   const history = link ? (await db(deps).history.get(user.id))?.matches ?? [] : [];
   const form = formScore(history);
   return {
@@ -21,7 +24,8 @@ export async function meView(deps: Deps, user: User) {
       ? { connected: true, duprId: link.duprId, doublesRating: link.doublesRating, singlesRating: link.singlesRating, doublesReliability: link.doublesReliability, ratingUpdatedAt: link.ratingUpdatedAt, matchesSyncedAt: link.matchesSyncedAt }
       : { connected: false, duprId: null, doublesRating: null, singlesRating: null, doublesReliability: null, ratingUpdatedAt: null, matchesSyncedAt: null },
     form: form ? { score: form.score, label: form.label, previousScore: form.previousScore } : null,
-    payouts: { linked: !!payout, ready: !!payout?.chargesEnabled },
+    // ready: the organizer can charge entry fees, by card or paid to them directly.
+    payouts: { linked: !!payout, ready: !!(ways.card || ways.direct) },
     unread: await unreadCounts(deps, user.id),
   };
 }
@@ -129,6 +133,8 @@ export interface EventDetail {
   rounds: Round[];
   currentRoundId: string | null;
   chatId: string | null;
+  /** Paid events: how players can pay, and the organizer's refund policy. */
+  payment: { card: boolean; direct: boolean; refundPolicy: string; keepCardFee: boolean } | null;
   money: { collectedCents: number; paidEntries: number; pendingEntries: number } | null;
   invites: Invite[];
   /** The link (and QR code) to share: opens the event for anyone, signed in or not. */
@@ -163,6 +169,7 @@ export async function eventDetail(deps: Deps, ev: PickleHeatEvent, user: User): 
     };
   }
   const club = ev.clubId ? await db(deps).clubs.get(ev.clubId) : null;
+  const payWays = ev.feeCents > 0 || (ev.memberFeeCents ?? 0) > 0 ? await waysToPay(deps, ev.organizerId) : null;
   return {
     event: ev,
     club: club ? { id: club.id, name: club.name } : null,
@@ -177,6 +184,7 @@ export async function eventDetail(deps: Deps, ev: PickleHeatEvent, user: User): 
     rounds,
     currentRoundId: rounds.find((r) => r.status === "in_progress")?.id ?? rounds.find((r) => r.status === "upcoming")?.id ?? rounds[rounds.length - 1]?.id ?? null,
     chatId: chat && chat.memberIds.includes(user.id) ? chat.id : null,
+    payment: payWays && { card: !!payWays.card, direct: !!payWays.direct, refundPolicy: payWays.refundPolicy, keepCardFee: payWays.keepCardFee },
     money,
     invites: manager ? await db(deps).invites.find({ eventId: ev.id }) : [],
     joinUrl: joinUrl(deps, ev.id),
