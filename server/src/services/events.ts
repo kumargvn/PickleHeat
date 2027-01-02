@@ -10,6 +10,7 @@ import { db } from "../db";
 import { HttpError, isoDate, numIn, oneOf, optNumIn, optStr, str } from "../http";
 import { INDIVIDUAL_STYLES, type Deps, type Entry, type EventStyle, type Match, type Payment, type PickleHeatEvent, type User } from "../ports";
 import { canManage, clubRole, playerInfo } from "./people";
+import { requirePayout, requireSamePlatform } from "./payouts";
 import { addChatMembers, createChat, notify, removeChatMember } from "./social";
 
 export const FORMATS = ["doubles", "mixed", "singles", "mlp", "trips"] as const;
@@ -18,7 +19,8 @@ export const STYLES = ["flex_ladder", "scramble", "round_robin", "pools_playoffs
 export const isIndividual = (ev: Pick<PickleHeatEvent, "style">) => INDIVIDUAL_STYLES.includes(ev.style);
 
 export function platformFee(deps: Deps, amountCents: number): number {
-  return Math.round((amountCents * deps.config.platformFeeBps) / 10_000);
+  if (amountCents <= 0) return 0;
+  return Math.min(amountCents, Math.round((amountCents * deps.config.platformFeeBps) / 10_000) + deps.config.platformFeeFixedCents);
 }
 
 export async function requireEvent(deps: Deps, id: string): Promise<PickleHeatEvent> {
@@ -97,9 +99,10 @@ export async function createEvent(deps: Deps, user: User, body: any): Promise<Pi
 export async function publishEvent(deps: Deps, ev: PickleHeatEvent): Promise<PickleHeatEvent> {
   if (ev.status !== "draft") return ev;
   if (ev.feeCents > 0 || (ev.memberFeeCents ?? 0) > 0) {
-    const acct = await db(deps).payouts.get(ev.organizerId);
-    const ready = acct && (acct.chargesEnabled || (await deps.payments.accountStatus(acct.providerAccountId)).chargesEnabled);
-    if (!ready) throw new HttpError(409, "Set up payouts on the PickleHeat website before opening a paid event", "payouts_required");
+    await requirePayout(deps, ev.organizerId).catch((e) => {
+      if (e instanceof HttpError && e.code === "payouts_required") throw new HttpError(409, "Set up payouts on the PickleHeat website before opening a paid event", "payouts_required");
+      throw e;
+    });
   }
   const updated: PickleHeatEvent = { ...ev, status: "open" };
   await db(deps).events.put(updated);
@@ -188,6 +191,7 @@ export async function register(deps: Deps, ev: PickleHeatEvent, user: User, part
   const full = entries.filter(active).length >= ev.capacity;
   let amount = 0;
   for (const id of playerIds) amount += await priceFor(deps, ev, id);
+  if (amount > 0) await requirePayout(deps, ev.organizerId);
 
   const entry: Entry = {
     id: deps.newId(),
@@ -211,8 +215,7 @@ export async function register(deps: Deps, ev: PickleHeatEvent, user: User, part
 /** Stripe Checkout for an entry (web only). Money goes to the organizer's linked account. */
 export async function startCheckout(deps: Deps, ev: PickleHeatEvent, entry: Entry, payer: User): Promise<string> {
   if (entry.status !== "pending_payment") throw new HttpError(409, "Nothing to pay for this entry", "invalid");
-  const acct = await db(deps).payouts.get(ev.organizerId);
-  if (!acct) throw new HttpError(409, "The organizer hasn't set up payouts yet", "payouts_required");
+  const acct = await requirePayout(deps, ev.organizerId);
   let amount = 0;
   for (const id of entry.playerIds) amount += await priceFor(deps, ev, id);
   const paymentId = deps.newId();
@@ -228,7 +231,7 @@ export async function startCheckout(deps: Deps, ev: PickleHeatEvent, entry: Entr
     metadata: { event_id: ev.id, entry_id: entry.id, payment_id: paymentId },
     customerEmail: payer.email,
   });
-  const payment: Payment = { id: paymentId, entryId: entry.id, eventId: ev.id, userId: payer.id, amountCents: amount, applicationFeeCents: platformFee(deps, amount), currency: ev.currency, provider: deps.payments.name, providerRef: session.id, status: "pending", createdAt: deps.now().toISOString() };
+  const payment: Payment = { id: paymentId, entryId: entry.id, eventId: ev.id, userId: payer.id, amountCents: amount, applicationFeeCents: platformFee(deps, amount), currency: ev.currency, provider: deps.payments.name, platform: deps.payments.account, providerRef: session.id, status: "pending", createdAt: deps.now().toISOString() };
   await db(deps).payments.put(payment);
   return session.url;
 }
@@ -290,6 +293,7 @@ export async function refundEntry(deps: Deps, ev: PickleHeatEvent, entryId: stri
   if (!entry || entry.eventId !== ev.id) throw new HttpError(404, "Entry not found", "not_found");
   const payment = (await db(deps).payments.find({ entryId: entry.id, status: "paid" }))[0];
   if (payment) {
+    requireSamePlatform(deps, payment);
     await deps.payments.refund(payment.providerRef);
     await db(deps).payments.put({ ...payment, status: "refunded" });
   }

@@ -1,6 +1,7 @@
 // The PickleHeat API. Pure request → response; all outside services come in through Deps.
 
 import { clubChoices, forgetDupr } from "./services/duprAccess";
+import { ensurePayout, payoutFor, refreshPayout } from "./services/payouts";
 import { formScore, insights } from "./domain/form";
 import { recommend } from "./domain/recommend";
 import type { TournamentListing } from "./domain/types";
@@ -543,28 +544,22 @@ export function buildRouter(): Router<Ctx> {
 
   r.on("POST", "/v1/payouts/onboard", async (req, { deps }) => {
     const user = await auth(req, deps);
-    let acct = await db(deps).payouts.get(user.id);
-    if (!acct) {
-      const id = await deps.payments.createAccount(user);
-      acct = { id: user.id, userId: user.id, provider: deps.payments.name, providerAccountId: id, chargesEnabled: false, payoutsEnabled: false, detailsSubmitted: false };
-      await db(deps).payouts.put(acct);
-    }
+    const acct = await ensurePayout(deps, user);
     const back = `${deps.config.webAppUrl}#/payouts`;
     return json({ url: await deps.payments.onboardingLink(acct.providerAccountId, `${back}?status=done`, `${back}?status=retry`) });
   });
 
   r.on("GET", "/v1/payouts/status", async (req, { deps }) => {
     const user = await auth(req, deps);
-    const acct = await db(deps).payouts.get(user.id);
-    if (!acct) return json({ linked: false, ready: false });
-    const status = await deps.payments.accountStatus(acct.providerAccountId);
-    await db(deps).payouts.put({ ...acct, ...status });
-    return json({ linked: true, ready: status.chargesEnabled });
+    const available = deps.payments.enabled;
+    const acct = await payoutFor(deps, user.id);
+    if (!acct || !available) return json({ linked: false, ready: false, available });
+    return json({ linked: true, ready: (await refreshPayout(deps, acct)).chargesEnabled, available });
   });
 
   r.on("POST", "/v1/payouts/dashboard", async (req, { deps }) => {
     const user = await auth(req, deps);
-    const acct = await db(deps).payouts.get(user.id);
+    const acct = await payoutFor(deps, user.id);
     if (!acct) throw new HttpError(409, "No payout account yet", "payouts_required");
     return json({ url: await deps.payments.dashboardLink(acct.providerAccountId) });
   });

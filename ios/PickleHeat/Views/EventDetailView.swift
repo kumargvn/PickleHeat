@@ -227,7 +227,7 @@ struct EventDetailView: View {
                 if entry.status == .pendingPayment {
                     Text("Entry fee \(money(d.myPriceCents)). Payment is handled on the PickleHeat website and goes to the organizer.")
                         .font(.system(size: 14)).foregroundStyle(Theme.muted)
-                    Button("Pay on pickleheat.app") {
+                    Button("Pay on the website") {
                         Task { if model.isDemo { await model.demoPay(entryID: entry.id); await load() } else { await model.openOnWeb("entries/\(entry.id)/pay") } }
                     }
                     .buttonStyle(PrimaryButtonStyle())

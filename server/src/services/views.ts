@@ -8,11 +8,12 @@ import type { Club, Deps, Entry, EntryStatus, Invite, Match, PickleHeatEvent, Ro
 import { isIndividual, priceFor } from "./events";
 import { teamResults } from "./matches";
 import { canManage, clubSummary, playerInfo, type ClubSummary, type PlayerInfo } from "./people";
+import { payoutFor } from "./payouts";
 import { unreadCounts } from "./social";
 
 export async function meView(deps: Deps, user: User) {
   const link = await db(deps).dupr.get(user.id);
-  const payout = await db(deps).payouts.get(user.id);
+  const payout = await payoutFor(deps, user.id);
   const history = link ? (await db(deps).history.get(user.id))?.matches ?? [] : [];
   const form = formScore(history);
   return {

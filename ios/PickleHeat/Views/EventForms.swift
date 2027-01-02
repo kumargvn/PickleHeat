@@ -294,7 +294,7 @@ struct RegisterView: View {
             Text(r.entry.status == .waitlisted ? "We'll notify you if a spot opens." : r.payOnWeb ? "Pay \(money(r.amountCents)) on the PickleHeat website to confirm your spot." : "See you on the court. Check the event chat for details.")
                 .foregroundStyle(Theme.muted)
             if r.payOnWeb {
-                Button("Pay on pickleheat.app") {
+                Button("Pay on the website") {
                     Task {
                         if model.isDemo { await model.demoPay(entryID: r.entry.id) } else { await model.openOnWeb("entries/\(r.entry.id)/pay") }
                         await onDone()

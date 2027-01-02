@@ -925,8 +925,8 @@ async function payouts(_parts, params) {
   if (params.get("status") === "done") toast(s?.ready ? "Payouts are set up." : "Almost there: Stripe is still checking your details.", !!s?.ready);
   await refreshMe();
   view.innerHTML = `<div class="stack" style="max-width:560px;margin:0 auto"><h1>Getting paid</h1>
-    <div class="card stack"><p class="muted" style="margin:0">Entry fees for your events are paid by card on this website and go straight to your own Stripe account. PickleHeat never holds your money.</p>
-      ${s?.ready ? `<div class="row" style="color:var(--lime)"><b>✓ Payout account ready</b></div>${LIVE ? `<button class="btn secondary" data-act="payout-dashboard">Open Stripe dashboard</button>` : ""}`
+    <div class="card stack"><p class="muted" style="margin:0">Entry fees for your events are paid by card on this website. Stripe passes them on to your own payout account.</p>
+      ${s?.available === false ? `<p style="margin:0"><b>Entry fees aren't available yet.</b> You can run free events now.</p>` : s?.ready ? `<div class="row" style="color:var(--lime)"><b>✓ Payout account ready</b></div>${LIVE ? `<button class="btn secondary" data-act="payout-dashboard">Open Stripe dashboard</button>` : ""}`
         : `<button class="btn" data-act="payout-onboard">${s?.linked ? "Finish payout setup" : "Set up payouts with Stripe"}</button>`}
       ${LIVE ? "" : `<p class="small muted" style="margin:0">Demo mode: setup completes instantly and nothing is charged.</p>`}</div>
     <a class="btn secondary" href="#/events?tab=mine">Back to my events</a></div>`;

@@ -308,6 +308,8 @@ export interface Payment extends Doc {
   applicationFeeCents: number;
   currency: string;
   provider: string;
+  /** PickleHeat's own Stripe account (and test or live) that took the payment. */
+  platform?: string;
   providerRef: string;
   status: PaymentStatus;
   createdAt: string;
@@ -317,6 +319,10 @@ export interface Payment extends Doc {
 export interface PayoutAccount extends Doc {
   userId: string;
   provider: string;
+  /** PickleHeat's own Stripe account (and test or live) this link belongs to. */
+  platform?: string;
+  /** Links made under other Stripe accounts, by platform, for switching back. */
+  others?: Record<string, string>;
   providerAccountId: string;
   chargesEnabled: boolean;
   payoutsEnabled: boolean;
@@ -523,6 +529,10 @@ export type PaymentEvent =
 
 export interface PaymentProvider {
   readonly name: string;
+  /** Identifies PickleHeat's own payment account, for example "acct_123:test". */
+  readonly account: string;
+  /** False while payments are switched off: free events work, paid ones can't open. */
+  readonly enabled: boolean;
   createAccount(user: User): Promise<string>;
   onboardingLink(accountId: string, returnUrl: string, refreshUrl: string): Promise<string>;
   accountStatus(accountId: string): Promise<Pick<PayoutAccount, "chargesEnabled" | "payoutsEnabled" | "detailsSubmitted">>;
@@ -570,5 +580,7 @@ export interface AppConfig {
   appScheme: string;
   webAppUrl: string;
   platformFeeBps: number;
+  /** Added to the percentage on each paid entry, in cents. */
+  platformFeeFixedCents: number;
   allowDevAuth: boolean;
 }
