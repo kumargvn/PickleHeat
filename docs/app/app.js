@@ -1237,8 +1237,8 @@ async function profile() {
       <button class="btn secondary" data-act="geo">Use my current location</button>
       <label>Search within <span id="dist-label">${Math.round(u.maxDistanceMiles)}</span> miles<input type="range" min="10" max="300" step="5" value="${u.maxDistanceMiles}" data-change="distance" style="height:auto;padding:0"></label>
       <span class="small muted">${u.lat != null ? "Home area set." : "Set your area to get tournament picks."}</span></div>
-    <div class="card stack"><h3>Reminders</h3><label class="check"><input type="checkbox" data-change="emails" ${u.emailUpdates ? "checked" : ""}> Email me when a game time is set, changed or coming up</label><span class="small muted">If you use the iPhone app, you get a notification there instead.</span></div>
-    ${me.blocked.length ? `<div class="card stack"><h3>Blocked players</h3>${me.blocked.map((b) => `<div class="row between"><span>${esc(b.name)}</span><button class="btn secondary" data-act="unblock" data-id="${esc(b.id)}">Unblock</button></div>`).join("")}</div>` : ""}
+    <div class="card stack"><h3>Reminders</h3><label class="check"><input type="checkbox" data-change="emails" ${u.emailUpdates !== false ? "checked" : ""}> Email me when a game time is set, changed or coming up</label><span class="small muted">If you use the iPhone app, you get a notification there instead.</span></div>
+    ${me.blocked?.length ? `<div class="card stack"><h3>Blocked players</h3>${me.blocked.map((b) => `<div class="row between"><span>${esc(b.name)}</span><button class="btn secondary" data-act="unblock" data-id="${esc(b.id)}">Unblock</button></div>`).join("")}</div>` : ""}
     <div class="card stack"><h3>Getting paid (organizers)</h3>${me.payouts.ready ? `<b style="color:var(--lime)">✓ Ready to charge entry fees</b>` : ""}<a class="btn secondary" href="#/payouts">Payment settings</a></div>
     <div class="card stack"><a href="../privacy.html">Privacy Policy</a><a href="../support.html">Support</a>
       ${LIVE ? "" : `<span class="small muted">Demo mode: sample data in this browser only. <button class="link" data-act="demo-reset">Reset the demo</button></span>`}
