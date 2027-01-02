@@ -106,3 +106,23 @@ test("the webhook answers 200 to anything, and leaving unsubscribes", async () =
   expect((await call("DELETE", "/v1/me", "banned")).status).toBeLessThan(300);
   expect(gone).toEqual(["MOCK-PLUS", "MOCK-BANNED"]);
 });
+
+test("a rating DUPR no longer has is cleared, by webhook and by Sync now", async () => {
+  const me = async () => (await call("GET", "/v1/me", "ann")).body.dupr;
+  const id = (await me()).duprId;
+  const real = mock.confirmRating;
+  const hook = () => call("POST", "/v1/webhooks/dupr", undefined, { topic: "RATING", duprId: id, doubles: 3.6, singles: 3.6 });
+  mock.confirmRating = async (u) => ({ ...u, doublesRating: 3.6, singlesRating: 3.64 });
+  await hook();
+  expect(await me()).toMatchObject({ doublesRating: 3.6, singlesRating: 3.64 });
+  mock.confirmRating = async () => { throw new Error("DUPR is down"); };
+  await hook();
+  await call("POST", "/v1/dupr/sync", "ann");
+  expect(await me()).toMatchObject({ doublesRating: 3.6, singlesRating: 3.64 }); // kept
+  mock.confirmRating = async (u) => ({ ...u, doublesRating: 3.61, singlesRating: null });
+  await hook();
+  expect(await me()).toMatchObject({ doublesRating: 3.61, singlesRating: null });
+  mock.confirmRating = async (u) => ({ ...u, doublesRating: null, singlesRating: null });
+  expect((await call("POST", "/v1/dupr/sync", "ann")).body.dupr).toMatchObject({ doublesRating: null, singlesRating: null });
+  mock.confirmRating = real;
+});

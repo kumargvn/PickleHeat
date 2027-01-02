@@ -30,6 +30,8 @@
   "duprClubId": null,
   "duprClubName": null,
   "status": "open",
+  "listed": true,
+  "previousId": null,
   "ladder": [],
   "createdAt": "2026-11-07T15:04:13.000Z"
  },
@@ -372,6 +374,12 @@
  ],
  "currentRoundId": "id00253-r1",
  "chatId": null,
+ "payment": {
+  "card": true,
+  "direct": false,
+  "refundPolicy": "",
+  "keepCardFee": false
+ },
  "money": null,
  "invites": [],
  "joinUrl": "https://demo.pickleheat.app/app/#/join/id00253",

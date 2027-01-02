@@ -227,7 +227,7 @@ struct EventDetailView: View {
                 if entry.status == .pendingPayment {
                     Text("Entry fee \(money(d.myPriceCents)). Payment is handled on the PickleHeat website and goes to the organizer.")
                         .font(.system(size: 14)).foregroundStyle(Theme.muted)
-                    Button("Pay on pickleheat.app") {
+                    Button("Pay on the website") {
                         Task { if model.isDemo { await model.demoPay(entryID: entry.id); await load() } else { await model.openOnWeb("entries/\(entry.id)/pay") } }
                     }
                     .buttonStyle(PrimaryButtonStyle())
@@ -269,8 +269,8 @@ struct EventDetailView: View {
             }
             if e.status == .draft {
                 if e.isPaid && model.me?.payouts.ready != true {
-                    Text("Paid events need a payout account so entry fees reach you. Set it up on the PickleHeat website.").font(.system(size: 13)).foregroundStyle(Theme.muted)
-                    Button("Set up payouts") { Task { await model.setUpPayouts() } }.buttonStyle(SecondaryButtonStyle())
+                    Text("Choose how players pay you on the PickleHeat website before you open a paid event.").font(.system(size: 13)).foregroundStyle(Theme.muted)
+                    Button("Payment settings") { Task { await model.setUpPayouts() } }.buttonStyle(SecondaryButtonStyle())
                 }
                 Button("Open registration") { act { try await model.api.publish(e.id) } }.buttonStyle(PrimaryButtonStyle())
             }
@@ -426,6 +426,12 @@ struct EventDetailView: View {
                 ForEach(g.group.playerIds, id: \.self) { Avatar(player: rv.players[$0], size: 34, color: mine ? Theme.surface2 : Theme.line) }
                 Spacer(minLength: 12)
                 Text(g.group.playerIds.map { rv.players.first($0) }.joined(separator: ", ")).font(.system(size: 13)).foregroundStyle(Theme.muted).lineLimit(2)
+            }
+            if mine, let times = rv.times {
+                HeatTimesView(group: g.group, times: times, players: rv.players, venue: d.event.venue, userID: model.userID) { await loadRound(); await model.loadHome() }
+                    .id("\(g.group.id)-\(g.group.play?.at ?? "")-\(g.group.play?.place ?? "")")
+            } else if let play = g.group.play {
+                Label("\(LocalClock.pretty(play.at)) · \(play.place)", systemImage: "calendar").font(.system(size: 13))
             }
             if mine || d.isManager {
                 ForEach(g.matches) { m in

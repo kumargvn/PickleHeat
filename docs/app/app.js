@@ -127,7 +127,7 @@ function ring(score, label, size = 128, color = "var(--ink)", track = "rgba(10,1
 
 
 // ---------- routing ----------
-const routes = { join: joinPage, signin, forgot, reset: resetPage, verify: verifyPage, handoff, dupr, home, events, entries: payEntry, payouts, clubs: clubPage, create, "new-club": newClub, chats, insights, profile, notifications };
+const routes = { join: joinPage, signin, forgot, reset: resetPage, verify: verifyPage, handoff, dupr, home, events, entries: payEntry, payouts, clubs: clubPage, create, "new-club": newClub, chats, insights, profile, notifications, find, games: gamePage, "new-game": newGame };
 
 async function route() {
   clearInterval(state.poll);
@@ -137,12 +137,15 @@ async function route() {
   const params = new URLSearchParams(query ?? "");
   if (name === "handoff") return handoff(params);
   if (!state.me && store.get()) state.me = await api("GET", "/v1/me").catch(() => null);
-  const open = ["signin", "forgot", "reset", "verify", "join"]; // pages that work signed out
-  if (!state.me && !open.includes(name)) return go("#/signin");
+  const open = ["signin", "forgot", "reset", "verify", "join", "find"]; // pages that work signed out
+  if (!state.me && !open.includes(name)) {
+    if (name === "games" && parts[1]) try { sessionStorage.setItem(NEXT_KEY, `#/games/${parts[1]}`); } catch { /* they'll land on Home instead */ }
+    return go("#/signin");
+  }
   if (state.me && !state.me.dupr.connected && !["dupr", "profile", ...open].includes(name)) return go("#/dupr");
   if (name === "dupr" && params.get("status") === "connected") state.me = await run(() => api("GET", "/v1/me"));
   document.getElementById("nav").hidden = !state.me?.dupr?.connected;
-  const tab = name === "clubs" || name === "create" || name === "new-club" || name === "entries" ? "events" : name;
+  const tab = name === "clubs" || name === "create" || name === "new-club" || name === "entries" || name === "find" || name === "games" || name === "new-game" ? "events" : name;
   for (const a of document.querySelectorAll("nav a")) a.classList.toggle("on", a.dataset.tab === tab);
   updateBadges();
   const fn = routes[name] ?? home;
@@ -185,6 +188,7 @@ async function signin() {
       <button class="btn secondary block" type="button" data-act="toggle-signup">${signupMode ? "Have an account? Sign in" : "New here? Create an account"}</button>
       <a href="#/forgot" class="small" style="text-align:center">Forgot your password?</a>
     </form>
+    <a class="btn secondary block" href="#/find">Browse open leagues</a>
     ${LIVE ? "" : `<div class="muted small">or</div><button class="btn secondary block" data-act="demo-signin">Try the demo account</button><p class="small muted">Demo mode: a sample club, Heat Climb league and tournaments. Accounts you create here stay in this browser, and nothing is charged.</p>`}
     <p class="small muted">By continuing you agree to the <a href="../privacy.html">Privacy Policy</a>.</p></div>`;
   if (LIVE) { loadAppleJs(); loadGoogleJs(); }
@@ -198,7 +202,7 @@ const NEXT_KEY = "pickleheat-next";
 function afterSignIn() {
   let next = null;
   try { next = sessionStorage.getItem(NEXT_KEY); sessionStorage.removeItem(NEXT_KEY); } catch { /* storage unavailable: just go home */ }
-  return next && /^#\/events\/[A-Za-z0-9_-]{1,64}$/.test(next) ? next : "#/home";
+  return next && /^#\/(events|games)\/[A-Za-z0-9_-]{1,64}$/.test(next) ? next : "#/home";
 }
 
 /** The event's own app page, on whichever site this is running on. */
@@ -326,11 +330,13 @@ async function dupr() {
 
 // ---------- data ----------
 async function loadHome() {
-  const [live, mine, disc] = await Promise.all([
+  const [live, mine, disc, games] = await Promise.all([
     api("GET", "/v1/me/live").catch(() => ({ items: [], players: {} })),
     api("GET", "/v1/events").catch(() => ({ events: [] })),
     api("GET", "/v1/discover").catch(() => ({ events: [], clubs: [] })),
+    api("GET", "/v1/games").catch(() => ({ games: [], players: {} })),
   ]);
+  state.games = games;
   state.live = live;
   state.events = mine.events;
   state.discover = disc;
@@ -431,6 +437,7 @@ async function home() {
   const myClubs = state.discover.clubs.filter((c) => c.myRole);
   const live = state.events.filter((c) => c.event.status !== "completed");
   const open = state.discover.events.filter((c) => !c.myStatus).slice(0, 2);
+  const myGames = state.games.games.filter((g) => g.playerIds.includes(me.user.id)).slice(0, 4);
   const games = Object.fromEntries(state.events.map((c) => [c.event.id, c.event.gamesPerMatch]));
   const quick = (href, icon, color, title, text) => `<a class="card row quick" href="${href}">${tile(icon, color)}<span><b>${title}</b><span class="small muted">${text}</span></span></a>`;
   view.innerHTML = `<div class="stack home">
@@ -439,11 +446,14 @@ async function home() {
     <div class="top-grid">${spotlight(live)}${ratingCard()}</div>
     ${state.live.items.length ? `<section class="stack"><h2>Your matches</h2><div class="grid">${state.live.items.slice(0, 6).map((it) => `<div class="stack" style="gap:6px">
       <div class="row between small"><a href="#/events/${esc(it.eventId)}" style="color:var(--coral)"><b>${esc(it.eventName)}${it.roundNumber ? ` · Round ${it.roundNumber}` : ""}${it.groupNumber ? ` · Heat ${it.groupNumber}` : ""}</b></a>${it.chatId ? `<a href="#/chats/${esc(it.chatId)}">💬 Chat</a>` : ""}</div>
+      ${it.match.status === "scheduled" ? (it.play ? `<span class="small">📅 ${esc(sayWhen(it.play.at))}${it.play.place ? ` · ${esc(it.play.place)}` : ""}</span>` : it.chatId ? `<button class="link small" style="align-self:flex-start" data-act="open-heat" data-id="${esc(it.eventId)}">📅 Pick a time with your heat</button>` : "") : ""}
       ${matchCard(it.match, state.live.players, { gamesPerMatch: games[it.eventId] })}</div>`).join("")}</div></section>` : ""}
+    ${myGames.length ? `<section class="stack"><h2>My open play</h2><div class="grid">${myGames.map((g) => gameRow(g, state.games.players)).join("")}</div></section>` : ""}
     ${firstSteps(live)}
     <div class="grid quicks">
       ${quick("#/create/league", "👥", "var(--lime)", "Create a league", "Weekly games, new partners")}
       ${quick("#/create/tournament", "🏆", "var(--coral)", "Create a tournament", "Brackets and pools")}
+      ${quick("#/events?tab=play", "🏓", "var(--sky)", "Find a game", "Open play near you")}
       ${quick("#/events", "🔍", "var(--sky)", "Find events", "See what's open near you")}
       ${quick("#/insights", "📊", "var(--text)", "My insights", "Form, streaks and matches")}
     </div>
@@ -621,6 +631,9 @@ async function events(parts, params) {
         : state.me.user.lat == null ? `<div class="card stack"><h2>Where do you play?</h2><p class="muted">PickleHeat finds tournaments near you that fit your DUPR rating.</p><button class="btn" data-act="geo">Use my location</button></div>`
           : open.length ? "" : emptyCta("Nothing open on PickleHeat nearby", "Start a Heat Climb for your group, or look for a tournament below.", "#/create/league", "Start a Heat Climb"))
       + finders();
+  } else if (t === "play") {
+    body = `<div class="card row between wrap" style="grid-column:1/-1"><span><b>Short a player, or looking for one game?</b><br><span class="small muted">Post a time and a court. Others take the open spots.</span></span><a class="btn" href="#/new-game">Post a game</a></div>`
+      + (state.games.games.length ? state.games.games.map((g) => gameRow(g, state.games.players)).join("") : empty("No open games right now", "Post the first one and share the link with your group."));
   } else if (t === "mine") {
     body = state.events.length ? state.events.map(eventRow).join("") : empty("No events yet", "Start a Heat Climb with your regular group, or run a tournament.");
   } else {
@@ -630,7 +643,7 @@ async function events(parts, params) {
       + (near.length ? `<h2 style="grid-column:1/-1">Clubs near you</h2>${near.map(clubRow).join("")}` : "");
   }
   view.innerHTML = `<div class="stack"><div class="row between wrap"><h1>Events</h1><div class="row"><a class="btn secondary" href="#/create/league">New league</a><a class="btn" href="#/create/tournament">New tournament</a></div></div>
-    ${tabs([["discover", "Discover"], ["mine", "My events"], ["clubs", "Clubs"]], t, "events-tab")}
+    ${tabs([["discover", "Discover"], ["play", "Open play"], ["mine", "My events"], ["clubs", "Clubs"]], t, "events-tab")}
     <div class="grid">${body}</div></div>`;
 }
 
@@ -680,7 +693,7 @@ function overview(d) {
   if (entry && entry.status !== "withdrawn") {
     mine = `<div class="card stack"><div class="row between"><h2>${entry.status === "waitlisted" ? "You're on the waitlist" : entry.status === "pending_payment" ? "Finish your registration" : "You're in"}</h2>${pill(ENTRY[entry.status], entry.status === "confirmed" ? "var(--lime)" : "var(--coral)")}</div>
       ${teamSize(e) > 1 ? `<span class="muted small">${esc(entry.teamName)}</span>` : ""}
-      ${entry.status === "pending_payment" ? `<p class="small muted" style="margin:0">Entry fee ${money(d.myPriceCents)}, paid securely by card and sent to the organizer.</p><button class="btn" data-act="pay" data-id="${esc(entry.id)}">Pay ${money(d.myPriceCents)}</button>` : ""}
+      ${entry.status === "pending_payment" ? `<p class="small muted" style="margin:0">Entry fee ${money(d.myPriceCents)}. Your spot is confirmed once it's paid.</p><a class="btn" href="#/entries/${esc(entry.id)}/pay">How to pay</a>` : ""}
       ${["confirmed", "waitlisted", "pending_payment"].includes(entry.status) && e.status !== "completed" ? `<button class="btn secondary" data-act="withdraw" data-id="${esc(e.id)}">Withdraw</button>` : ""}</div>`;
   } else if (e.status === "open") {
     const full = d.entries.length >= e.capacity;
@@ -708,7 +721,7 @@ function organizerCard(d) {
   const running = d.rounds.find((r) => r.status === "in_progress"), next = d.rounds.find((r) => r.status === "upcoming");
   const btns = [];
   if (e.status === "draft") {
-    if (isPaid(e) && !state.me.payouts.ready) btns.push(`<p class="small muted" style="margin:0">Paid events need a payout account so entry fees reach you.</p><a class="btn secondary" href="#/payouts">Set up payouts</a>`);
+    if (isPaid(e) && !state.me.payouts.ready) btns.push(`<p class="small muted" style="margin:0">Choose how players pay you before you open a paid event.</p><a class="btn secondary" href="#/payouts">Payment settings</a>`);
     btns.push(`<button class="btn" data-act="ev" data-op="publish">Open registration</button>`);
   }
   if (individual(e.style)) {
@@ -720,6 +733,8 @@ function organizerCard(d) {
     btns.push(`<button class="btn" data-act="ev" data-op="schedule" ${d.entries.length < 2 ? "disabled" : ""}>${d.matches.length ? "Rebuild schedule" : "Build schedule"}</button>`);
   }
   if (e.status === "open") btns.push(`<button class="btn secondary" data-act="ev" data-op="close">Close registration</button>`);
+  if (e.status !== "draft" && e.status !== "completed") btns.push(`<label class="check"><input type="checkbox" data-change="listed" ${e.listed ? "checked" : ""}> Show on the <a href="#/find">public page</a> while registration is open</label>`);
+  if (e.status === "completed" || e.status === "in_progress") btns.push(`<details><summary class="small"><b>Start the next season</b></summary><form class="stack" data-form="next-season" style="margin-top:10px"><span class="small muted">Copies these settings into a draft. Everyone who played this season hears about it when you open registration.</span><label>First day<input type="date" name="startDate" required min="${localToday()}"></label><button class="btn secondary" type="submit">Create the draft</button></form></details>`);
   const waiting = d.duprReview ? d.duprReview.ready + d.duprReview.failed : 0;
   if (waiting) btns.unshift(`<button class="btn" data-act="event-tab" data-k="dupr">Review ${waiting} result${waiting === 1 ? "" : "s"} for DUPR</button>`);
   return `<div class="card stack"><h3>Organizer tools</h3>
@@ -745,6 +760,7 @@ async function heatsPane(d) {
     <div class="row between">${mine ? `<div><span class="tiny" style="color:var(--coral)">Your heat</span><h2>You're in Heat ${g.group.number}</h2></div>` : `<h3>Heat ${g.group.number}</h3>`}
       ${mine || d.isManager ? `<a href="#/chats/${esc(g.group.chatId)}" class="small">💬 Heat chat</a>` : ""}</div>
     <div class="row wrap" style="gap:6px">${g.group.playerIds.map((p) => `<span class="row small" style="gap:6px">${avatar(rv.players[p], 28)}${esc(first(rv.players, p))}</span>`).join("")}</div>
+    ${mine ? heatTimes(g.group, rv) : g.group.play ? `<span class="small">📅 ${esc(sayWhen(g.group.play.at))} · ${esc(g.group.play.place)}</span>` : ""}
     ${mine || d.isManager ? g.matches.map((m) => matchCard(m, rv.players, { tags: rv.tags[m.id], manager: d.isManager, gamesPerMatch: d.event.gamesPerMatch })).join("") : ""}
     ${g.standings.length ? `<table><tbody>${g.standings.map((s, i) => `<tr><td style="width:24px;color:${i === 0 ? "var(--lime)" : "var(--muted)"}"><b>${i + 1}</b></td><td style="font-weight:${s.userId === me ? 700 : 400}">${esc(fullName(rv.players, s.userId))}</td><td>${s.wins}–${s.losses}</td><td class="muted">${s.pd >= 0 ? "+" : ""}${s.pd}</td></tr>`).join("")}</tbody></table>` : ""}
     ${mine && rv.round.status !== "completed" && !rv.subs.some((s) => s.userId === me && s.status === "open") ? `<button class="btn danger" data-act="sub-request" data-id="${esc(rv.round.id)}">I can't play: find a sub</button>` : ""}</div>`;
@@ -783,6 +799,82 @@ async function statsPane(d) {
   return `<div class="card scroll" style="padding:6px 12px"><table><thead><tr><th>Player</th><th>W–L</th><th>Win %</th><th>PF</th><th>PA</th><th>PD</th><th>DUPR ±</th></tr></thead><tbody>
     ${s.rows.map((r) => `<tr style="font-weight:${r.userId === me ? 700 : 400}"><td>${esc(fullName(s.players, r.userId))}</td><td>${r.wins}–${r.losses}</td><td>${Math.round(r.winPct * 100)}%</td><td>${r.pf}</td><td>${r.pa}</td><td>${r.pd >= 0 ? "+" : ""}${r.pd}</td>
       <td style="color:${(r.ratingChange ?? 0) > 0 ? "var(--lime)" : (r.ratingChange ?? 0) < 0 ? "var(--coral)" : "var(--muted)"}">${r.ratingChange == null ? "—" : (r.ratingChange > 0 ? "+" : "") + r.ratingChange.toFixed(2)}</td></tr>`).join("")}</tbody></table></div>`;
+}
+
+// ---------- a time for the heat ----------
+const PARTS = [["early", "Early", "6–9 AM", "07:00"], ["morning", "Morning", "9–12", "09:30"], ["afternoon", "Afternoon", "12–5 PM", "14:00"], ["evening", "Evening", "5–10 PM", "18:00"]];
+/** "Tue, Jan 5 at 6:30 PM". The time is on the clock where the league is played. */
+const sayWhen = (at) => `${pretty(at)} at ${new Date(`${at}:00Z`).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", timeZone: "UTC" })}`;
+const sayTime = (slot) => { const [day, part] = slot.split(":"); return `${pretty(day)}, ${part}`; };
+
+/** My heat: the time if it's set, otherwise a grid to tap and the times that suit most. */
+function heatTimes(g, rv) {
+  if (!rv.times) return g.play ? `<span class="small">📅 ${esc(sayWhen(g.play.at))} · ${esc(g.play.place)}</span>` : "";
+  const t = rv.times, me = state.me.user.id, n = g.playerIds.length, mine = new Set(t.byPlayer[me] ?? []);
+  state.heat = { group: g, mine, times: t, venue: state.detail.event.venue };
+  const names = (ids) => ids.map((p) => esc(first(rv.players, p))).join(", ");
+  const waiting = g.playerIds.filter((p) => !(t.byPlayer[p] ?? []).length);
+  const grid = `<div class="scroll"><table class="times"><thead><tr><th></th>${PARTS.map(([, label, hours]) => `<th>${label}<br><span class="tiny muted">${hours}</span></th>`).join("")}</tr></thead><tbody>
+    ${t.days.map((day) => `<tr><th scope="row">${pretty(day)}</th>${PARTS.map(([part, label]) => { const slot = `${day}:${part}`, who = g.playerIds.filter((p) => t.byPlayer[p]?.includes(slot)), on = mine.has(slot);
+      return `<td><button class="slot ${on ? "on" : ""} ${who.length === n ? "all" : ""}" data-act="slot" data-k="${slot}" aria-pressed="${on}" aria-label="${pretty(day)} ${label}, ${who.length} of ${n} can play" title="${names(who)}">${who.length || ""}</button></td>`; }).join("")}</tr>`).join("")}</tbody></table></div>`;
+  const picker = `<p class="small muted" style="margin:0">Tap every time you could play. The number is how many of you can.</p>${grid}
+    ${t.best.length ? `<div class="stack" style="gap:6px"><b class="small">Best times</b>${t.best.map((b) => `<div class="row between"><span class="small"><b>${sayTime(b.slot)}</b><br><span class="muted">${b.playerIds.length === n ? "Everyone can play" : `${b.playerIds.length} of ${n}: ${names(b.playerIds)}`}</span></span><button class="btn secondary" data-act="play-form" data-k="${b.slot}">Use this</button></div>`).join("")}</div>` : ""}
+    <span class="small muted">${waiting.length ? `Waiting for ${names(waiting)}.` : "Everyone has answered."}</span>`;
+  const set = g.play ? `<div class="stack" style="gap:8px"><span class="tiny" style="color:var(--lime)">Game time</span><h3>📅 ${esc(sayWhen(g.play.at))}</h3>${g.play.place ? `<span>📍 <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(g.play.place)}" target="_blank" rel="noopener">${esc(g.play.place)}</a></span>` : ""}
+      <div class="row wrap"><button class="btn secondary" data-act="calendar" data-at="${g.play.at}" data-place="${esc(g.play.place)}" data-title="${esc(state.detail.event.name)}">Add to calendar</button><button class="btn secondary" data-act="play-form">Change</button><button class="btn danger" data-act="play-clear">Clear</button></div></div>` : "";
+  return `<div class="stack heat-times" style="gap:10px">${set}
+    ${g.play ? `<details><summary class="small">Everyone's times</summary><div class="stack" style="gap:10px;margin-top:10px">${picker}</div></details>` : `<div class="row between"><h3>When can you play?</h3><button class="link small" data-act="play-form">Already agreed? Set the time</button></div>${picker}`}
+    <div id="play-slot"></div></div>`;
+}
+
+/** A calendar file. Times have no zone on purpose: they're the clock on the wall at the court. */
+function calendarFile(title, at, place) {
+  const stamp = (d) => d.toISOString().replace(/[-:]/g, "").slice(0, 15), start = new Date(`${at}:00Z`), text = (s) => String(s).replace(/([\\;,])/g, "\\$1").replace(/\r?\n/g, " ");
+  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//PickleHeat//EN", "BEGIN:VEVENT", `UID:${at}-${Math.random().toString(36).slice(2)}@thepickleheat.com`, `DTSTAMP:${stamp(new Date())}Z`, `DTSTART:${stamp(start)}`, `DTEND:${stamp(new Date(start.getTime() + 2 * 3_600_000))}`, `SUMMARY:${text(`Pickleball: ${title}`)}`, `LOCATION:${text(place)}`, "BEGIN:VALARM", "TRIGGER:-PT2H", "ACTION:DISPLAY", "DESCRIPTION:Pickleball soon", "END:VALARM", "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+}
+
+// ---------- open play ----------
+const spotsLeft = (g) => g.spots - g.playerIds.length;
+const gameRow = (g, players) => `<a class="card row" href="#/games/${esc(g.id)}" style="color:var(--text)">${tile("🏓", "var(--sky)")}<span style="flex:1;min-width:0"><b>${esc(sayWhen(g.at))}</b><br><span class="small muted">${esc([g.place, g.city, g.state].filter(Boolean).join(" · "))}</span><br>
+  <span class="row small" style="gap:6px;margin-top:4px">${g.playerIds.includes(state.me.user.id) ? pill(g.hostId === state.me.user.id ? "You're hosting" : "You're in", "var(--lime)") : pill(`${spotsLeft(g)} open`)}<span class="muted">${FORMAT[g.format]} · DUPR ${range(g)} · ${esc(first(players, g.hostId))}</span></span></span><span class="muted">›</span></a>`;
+
+async function gamePage(parts) {
+  if (!parts[0]) return go("#/events?tab=play");
+  const r = await run(() => api("GET", `/v1/games/${encodeURIComponent(parts[0])}`));
+  if (!r) return (view.innerHTML = empty("Game not found", "The link may be old."));
+  const g = r.game, me = state.me.user.id, mine = g.playerIds.includes(me), left = spotsLeft(g), id = esc(g.id), on = g.status === "open";
+  view.innerHTML = `<div class="stack" style="max-width:640px;margin:0 auto"><a href="#/events?tab=play" class="small">‹ Open play</a>
+    <div class="card stack" style="gap:8px"><div class="row wrap" style="gap:6px">${pill("OPEN PLAY", "var(--ink)", "var(--sky)")}${pill(!on ? "Cancelled" : left > 0 ? `${left} spot${left === 1 ? "" : "s"} open` : "Full")}</div>
+      <h1>${esc(sayWhen(g.at))}</h1><div class="small stack" style="gap:2px"><span>📍 <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([g.place, g.city, g.state].filter(Boolean).join(", "))}" target="_blank" rel="noopener">${esc([g.place, g.city, g.state].filter(Boolean).join(", "))}</a></span><span>📈 DUPR ${range(g)} · ${FORMAT[g.format]}</span></div>
+      ${g.note ? `<p class="small" style="margin:0">${esc(g.note)}</p>` : ""}
+      ${on ? `<div class="row wrap">${mine ? `<a class="btn" href="#/chats/${esc(g.chatId)}">💬 Game chat</a><button class="btn secondary" data-act="calendar" data-at="${g.at}" data-place="${esc(g.place)}" data-title="Open play">Add to calendar</button>` : left > 0 ? `<button class="btn" data-act="game-join" data-id="${id}">I'm in</button>` : ""}<button class="btn secondary" data-act="game-share" data-id="${id}">Share</button>${mine ? `<button class="btn danger" data-act="game-leave" data-id="${id}" data-host="${g.hostId === me ? 1 : ""}">${g.hostId === me ? "Cancel game" : "I can't make it"}</button>` : ""}</div>` : ""}</div>
+    <h2>Players (${g.playerIds.length}/${g.spots})</h2>${g.playerIds.map((p) => `<div class="card row">${avatar(r.players[p])}<span><b>${esc(fullName(r.players, p))}</b>${p === g.hostId ? " · Host" : ""}<br><span class="small muted">${esc(ratingLine(r.players[p]))}</span></span></div>`).join("")}</div>`;
+}
+
+function newGame() {
+  view.innerHTML = `<form class="stack" data-form="game" style="max-width:560px;margin:0 auto"><h1>Post a game</h1>
+    <div class="form2"><label>Day<input type="date" name="date" required min="${localToday()}" value="${localToday()}"></label><label>Time<input type="time" name="time" required value="18:00"></label></div>
+    <label>Courts<input name="place" required maxlength="120" placeholder="Park or club name"></label>
+    <div class="form2"><label>City<input name="city" maxlength="80"></label><label>State<input name="state" required maxlength="40" placeholder="TX"></label></div>
+    <div class="form2"><label>Format<select name="format"><option value="doubles">Doubles</option><option value="mixed">Mixed</option><option value="singles">Singles</option></select></label><label>Players, you included<input type="number" name="spots" min="2" max="16" value="4" required></label></div>
+    <div class="form2"><label>Min DUPR (optional)<input type="number" step="0.05" min="1" max="8" name="minRating"></label><label>Max DUPR (optional)<input type="number" step="0.05" min="1" max="8" name="maxRating"></label></div>
+    <label>Note (optional)<textarea name="note" rows="2" maxlength="500" placeholder="Bring your own balls, court 3…"></textarea></label>
+    <p class="small muted" style="margin:0">Other players see the time, the courts and your name.</p>
+    <button class="btn block" type="submit">Post it</button></form>`;
+}
+
+// ---------- browse without an account ----------
+async function find(parts) {
+  if (parts) state.found = null; // a fresh visit; filter changes reuse the list
+  state.found ??= (await run(() => api("GET", "/v1/public/events")))?.events ?? null;
+  const all = state.found ?? [], f = (state.findBy ??= { kind: "", state: "", level: "", q: "" });
+  const fits = (e) => (!f.kind || e.kind === f.kind) && (!f.state || e.state.toUpperCase() === f.state) && (!f.level || ((e.minRating ?? 0) <= Number(f.level) + 0.49 && (e.maxRating ?? 9) >= Number(f.level))) && (!f.q || `${e.name} ${e.city} ${e.venue} ${e.clubName ?? ""}`.toLowerCase().includes(f.q.toLowerCase()));
+  const list = all.filter(fits), states = [...new Set(all.map((e) => e.state.toUpperCase()).filter(Boolean))].sort();
+  const pick = (name, label, options) => `<label>${label}<select data-change="find" name="${name}">${options.map(([v, t]) => `<option value="${esc(v)}" ${f[name] === v ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></label>`;
+  view.innerHTML = `<div class="stack"><div class="row between wrap"><h1>Open leagues &amp; tournaments</h1>${state.me ? "" : `<a class="btn secondary" href="#/signin">Sign in</a>`}</div>
+    <div class="form2"><label>Search<input data-change="find" name="q" value="${esc(f.q)}" placeholder="Name, city or club"></label>${pick("kind", "Type", [["", "All"], ["league", "Leagues"], ["tournament", "Tournaments"]])}${pick("state", "State", [["", "Any"], ...states.map((s) => [s, s])])}${pick("level", "Your DUPR", [["", "Any"], ["2.5", "2.5–2.99"], ["3", "3.0–3.49"], ["3.5", "3.5–3.99"], ["4", "4.0–4.49"], ["4.5", "4.5+"]])}</div>
+    <div class="grid">${list.map((e) => { const left = e.capacity - e.entryCount; return `<a class="card row" href="#/join/${esc(e.id)}" style="color:var(--text)">${tile(individual(e.style) ? "🔥" : e.kind === "league" ? "👥" : "🏆", e.kind === "league" ? "var(--lime)" : "var(--coral)")}<span style="flex:1;min-width:0"><b>${esc(e.name)}</b><br><span class="small muted">${esc([STYLE[e.style], pretty(e.startDate), [e.city, e.state].filter(Boolean).join(", ")].filter(Boolean).join(" · "))}</span><br><span class="small muted">DUPR ${range(e)} · ${left > 0 ? `${left} spot${left === 1 ? "" : "s"} left` : "Waitlist open"}</span></span><b>${isPaid(e) ? money(e.feeCents) : "Free"}</b></a>`; }).join("")}</div>
+    ${list.length ? "" : empty(all.length ? "Nothing matches" : "Nothing listed yet", all.length ? "Try fewer filters." : "Run a league? Turn on “Show on the public page” in your event and it appears here.")}</div>`;
 }
 
 /** Organizer: confirmed results wait here. Nothing goes to DUPR until the organizer sends it. */
@@ -868,6 +960,7 @@ function playersPane(d) {
   const row = (en) => `<div class="card row between"><span class="row" style="gap:10px"><span class="row" style="gap:0">${en.playerIds.map((p) => avatar(d.players[p], 32)).join("")}</span>
     <span><b>${esc(teamSize(e) === 1 ? fullName(d.players, en.playerIds[0]) : en.teamName)}</b><br><span class="small muted">${en.playerIds.map((p) => esc(ratingLine(d.players[p]))).join(" · ")}</span></span></span>
     <span class="row">${en.status !== "confirmed" ? `<span class="small" style="color:var(--coral)">${ENTRY[en.status]}</span>` : ""}${en.comped ? `<span class="small muted">comped</span>` : ""}
+    ${d.isManager && en.status === "pending_payment" ? `<button class="btn secondary" data-act="mark-paid" data-id="${esc(en.id)}">Mark paid</button>` : ""}
     ${d.isManager && en.status === "confirmed" && isPaid(e) && !en.comped ? `<button class="btn danger" data-act="refund" data-id="${esc(en.id)}">Refund</button>` : ""}</span></div>`;
   return `<h2>${d.entries.length} ${teamSize(e) === 1 ? "players" : "teams"}</h2><div class="grid">${d.entries.map(row).join("")}</div>
     ${d.waitlist.length ? `<h2>Waitlist</h2><div class="grid">${d.waitlist.map(row).join("")}</div>` : ""}`;
@@ -887,8 +980,8 @@ function registerPage(d) {
       ${size === 1 ? (individual(e.style) ? `<p class="card small muted">Sign up on your own. PickleHeat puts you in a heat each round and rotates your partners.</p>` : "")
         : `<div class="card stack"><b class="small muted">${size === 2 ? "Partner's DUPR ID" : "Teammates' DUPR IDs"}</b>${Array.from({ length: size - 1 }, (_, i) => `<input name="p${i}" required placeholder="${LIVE ? "DUPR ID" : `Try ${["DEMO-PR04", "DEMO-BR03", "DEMO-CH01"][i] ?? "a DUPR ID"}`}" autocapitalize="characters">`).join("")}
           <span class="small muted">Partners need PickleHeat with DUPR connected.</span><input name="teamName" placeholder="Team name (optional)"></div>`}
-      ${d.myPriceCents > 0 ? `<div class="card row between"><span class="muted">Entry fee</span><b class="num">${money(d.myPriceCents)}</b></div><p class="small muted">Paid securely by card through Stripe, straight to the organizer's account. Refunds follow the organizer's policy.</p>` : ""}
-      <button class="btn block" type="submit" ${fits ? "" : "disabled"}>${d.entries.length >= e.capacity ? "Join waitlist" : d.myPriceCents > 0 ? `Register &amp; pay ${money(d.myPriceCents)}` : "Register"}</button>
+      ${d.myPriceCents > 0 ? `<div class="card row between"><span class="muted">Entry fee</span><b class="num">${money(d.myPriceCents)}</b></div><p class="small muted">${d.payment?.card && d.payment.direct ? "Pay by card, or pay the organizer directly. You choose next." : d.payment?.direct ? "You pay the organizer directly. We'll show you how next." : "Paid securely by card through Stripe, to the organizer's own account."} ${esc(refundLine(d.payment) || "Refunds follow the organizer's policy.")}</p>` : ""}
+      <button class="btn block" type="submit" ${fits ? "" : "disabled"}>${d.entries.length >= e.capacity ? "Join waitlist" : d.myPriceCents > 0 && d.payment?.card && !d.payment.direct ? `Register &amp; pay ${money(d.myPriceCents)}` : "Register"}</button>
     </form></div>`;
 }
 
@@ -897,7 +990,7 @@ async function submitRegister(form) {
   const partnerDuprIds = [...fd.keys()].filter((k) => /^p\d$/.test(k)).map((k) => String(fd.get(k)).trim().toUpperCase());
   const r = await run(() => api("POST", `/v1/events/${encodeURIComponent(d.event.id)}/register?client=web`, { partnerDuprIds, teamName: fd.get("teamName") || undefined }));
   if (!r) return;
-  if (r.payOnWeb && r.entry.status === "pending_payment") return pay(r.entry.id, r.checkoutUrl);
+  if (r.payOnWeb && r.entry.status === "pending_payment") return r.checkoutUrl ? pay(r.entry.id, r.checkoutUrl) : go(`#/entries/${r.entry.id}/pay`);
   toast(r.entry.status === "waitlisted" ? "You're on the waitlist. We'll tell you if a spot opens." : "You're in!", true);
   go(`#/events/${d.event.id}`);
 }
@@ -912,24 +1005,73 @@ async function pay(entryId, checkoutUrl) {
   if (url) location.href = url;
 }
 
-/** #/entries/<id>/pay — the link the iPhone app and notifications open. */
-async function payEntry(parts) {
+/** #/entries/<id>/pay — the link the iPhone app and notifications open. Shows the ways this organizer takes payment. */
+async function payEntry(parts, params) {
   const id = parts[0];
-  view.innerHTML = `<div class="stack" style="max-width:480px;margin:40px auto;text-align:center"><div class="spinner"></div><p class="muted">Opening secure checkout…</p></div>`;
-  await pay(id);
+  const p = await run(() => api("GET", `/v1/entries/${encodeURIComponent(id)}/payment`));
+  if (!p) return (view.innerHTML = empty("Entry not found", "It may have been withdrawn."));
+  if (p.entry.status !== "pending_payment") { if (params?.get("paid") === "1") toast("Payment received. You're in!", true); return go(`#/events/${p.eventId}`); }
+  if (params?.get("paid") === "1") toast("Stripe is still confirming your payment. Check back in a minute.", true);
+  const policy = refundLine(p);
+  view.innerHTML = `<div class="stack" style="max-width:520px;margin:0 auto"><a class="small" href="#/events/${esc(p.eventId)}">‹ Back to event</a>
+    <div class="card stack"><h1 style="font-size:28px">${esc(p.eventName)}</h1><div class="row between"><span class="muted">Entry fee</span><b class="num" style="font-size:24px">${money(p.amountCents)}</b></div></div>
+    ${p.card ? `<div class="card stack"><h3>Pay by card</h3><span class="small muted">Secure checkout by Stripe. Your spot is confirmed right away.</span><button class="btn" data-act="pay" data-id="${esc(id)}">Pay ${money(p.amountCents)}</button></div>` : ""}
+    ${p.direct ? `<div class="card stack"><h3>Pay ${esc(p.organizerName)} directly</h3><p style="margin:0;white-space:pre-wrap;overflow-wrap:anywhere">${esc(p.direct)}</p><span class="small muted">Your spot is held. ${esc(p.organizerName)} confirms it when the money arrives.</span></div>` : ""}
+    ${!p.card && !p.direct ? `<div class="card">The organizer isn't taking payments right now. Message them in the event chat.</div>` : ""}
+    ${policy ? `<div class="card stack" style="gap:4px"><h3>Refunds</h3><span class="small muted">${esc(policy)}</span></div>` : ""}</div>`;
 }
 
-// ---------- payouts (organizers) ----------
+// ---------- payment settings (organizers) ----------
+const cardFee = (cents) => Math.round(cents * 0.029) + 30; // Stripe's standard US card price
+const REFUNDS = ["Full refund up to two weeks before the first day.", "Full refund up to two days before the first day.", "No refunds after registration closes, except for injury."];
+const refundLine = (p) => [p?.refundPolicy, p?.keepCardFee && p?.card ? "Card refunds are minus Stripe's card fee." : ""].filter(Boolean).join(" ");
+
 async function payouts(_parts, params) {
   const s = await run(() => api("GET", "/v1/payouts/status"));
-  if (params.get("status") === "done") toast(s?.ready ? "Payouts are set up." : "Almost there: Stripe is still checking your details.", !!s?.ready);
+  if (!s) return;
+  if (params.get("status") === "done") toast(s.ready ? "Stripe is connected." : "Almost there: Stripe is still checking your details.", s.ready);
   await refreshMe();
-  view.innerHTML = `<div class="stack" style="max-width:560px;margin:0 auto"><h1>Getting paid</h1>
-    <div class="card stack"><p class="muted" style="margin:0">Entry fees for your events are paid by card on this website and go straight to your own Stripe account. PickleHeat never holds your money.</p>
-      ${s?.ready ? `<div class="row" style="color:var(--lime)"><b>✓ Payout account ready</b></div>${LIVE ? `<button class="btn secondary" data-act="payout-dashboard">Open Stripe dashboard</button>` : ""}`
-        : `<button class="btn" data-act="payout-onboard">${s?.linked ? "Finish payout setup" : "Set up payouts with Stripe"}</button>`}
-      ${LIVE ? "" : `<p class="small muted" style="margin:0">Demo mode: setup completes instantly and nothing is charged.</p>`}</div>
+  state.payFee = s.fee;
+  const v = s.settings;
+  const stripe = !s.available ? `<p class="small muted" style="margin:0">Card payments aren't available on PickleHeat yet. Players can pay you directly for now.</p>`
+    : s.ready ? `<div class="row between wrap"><b style="color:var(--lime)">✓ Stripe connected</b>${LIVE ? `<button class="btn secondary" type="button" data-act="payout-dashboard">Open Stripe</button>` : ""}</div>`
+      : `<button class="btn" type="button" data-act="payout-onboard">${s.linked ? "Finish connecting Stripe" : "Connect Stripe"}</button>
+        <p class="small muted" style="margin:0">${LIVE ? "You'll need your bank details and ID. It takes about ten minutes, and you come back here after." : "Demo mode: this completes instantly and nothing is charged."}</p>`;
+  view.innerHTML = `<div class="stack" style="max-width:600px;margin:0 auto"><h1>Payment settings</h1>
+    <p class="muted" style="margin:0">How players pay you for your leagues and tournaments. Free events don't need any of this.</p>
+    <form class="stack" data-form="pay-settings">
+      <div class="card stack"><label class="check"><input type="checkbox" name="card" ${v.card ? "checked" : ""}> <b>Card payments online</b></label>
+        <p class="small muted" style="margin:0">Players pay when they register. The money goes to your own Stripe account, and Stripe takes its card fee (2.9% + 30¢) from it. Refunds and disputes are yours to handle.</p>
+        ${stripe}</div>
+      <div class="card stack"><label class="check"><input type="checkbox" name="direct" ${v.direct ? "checked" : ""}> <b>Players pay me directly</b></label>
+        <p class="small muted" style="margin:0">Venmo, Zelle or cash. There's no fee from PickleHeat. Their spot is held, and you tap Mark paid when the money arrives.</p>
+        <label>How to pay you<textarea name="directNote" rows="2" maxlength="300" placeholder="Venmo @your-name, or cash at the first match">${esc(v.directNote)}</textarea></label></div>
+      <div class="card stack"><h3>Refund policy</h3>
+        <label>Players see this before they pay<textarea name="refundPolicy" id="refund-policy" rows="3" maxlength="500" placeholder="For example: full refund up to two weeks before the first day">${esc(v.refundPolicy)}</textarea></label>
+        <div class="row wrap" style="gap:6px">${REFUNDS.map((r, i) => `<button class="btn secondary" type="button" style="font-size:13px;padding:8px 12px" data-act="refund-preset" data-i="${i}">${["Two weeks", "Two days", "Injury only"][i]}</button>`).join("")}</div>
+        <label class="check"><input type="checkbox" name="keepCardFee" ${v.keepCardFee ? "checked" : ""}> Keep Stripe's card fee when I refund a card payment</label></div>
+      <button class="btn block" type="submit">Save</button></form>
+    <div class="card stack"><h3>What you'll receive</h3>
+      <label style="max-width:200px">Entry fee ($)<input type="number" min="1" step="1" value="25" data-change="fee-calc"></label>
+      <div id="fee-calc">${feeTable(2500, s.fee)}</div></div>
     <a class="btn secondary" href="#/events?tab=mine">Back to my events</a></div>`;
+}
+
+function feeTable(cents, fee) {
+  if (!(cents >= 100)) return `<p class="small muted" style="margin:0">Enter a fee of $1 or more.</p>`;
+  const ours = Math.min(cents - 1, Math.round((cents * fee.percent) / 100) + fee.cents), stripe = cardFee(cents);
+  const line = (a, b, strong) => `<div class="row between"${strong ? "" : ` style="color:var(--muted)"`}><span>${a}</span><b class="num">${b}</b></div>`;
+  return `<div class="stack" style="gap:6px">${line("Player pays by card", money(cents))}${line("Stripe's card fee", "−" + money(stripe))}${line("PickleHeat fee", ours ? "−" + money(ours) : "None")}${line("You receive", money(Math.max(0, cents - ours - stripe)), true)}
+    <span class="small muted">Paid to you directly, you receive all ${money(cents)}. Some cards, such as cards from other countries, cost more.</span></div>`;
+}
+
+async function savePaySettings(form) {
+  const fd = new FormData(form), on = (k) => fd.get(k) === "on";
+  const s = await run(() => api("PUT", "/v1/payouts/settings", { card: on("card"), direct: on("direct"), directNote: fd.get("directNote"), refundPolicy: fd.get("refundPolicy"), keepCardFee: on("keepCardFee") }));
+  if (!s) return;
+  await refreshMe();
+  toast(state.me.payouts.ready ? "Saved. You can open paid events." : on("card") ? "Saved. Connect Stripe to start taking cards." : "Saved. Turn on a way to pay before opening a paid event.", state.me.payouts.ready);
+  route();
 }
 
 // ---------- clubs ----------
@@ -994,7 +1136,8 @@ async function create(parts, params) {
     <label class="check"><input type="checkbox" name="duprPlusOnly"> DUPR+ members only</label>
     <div id="dupr-club"></div>
     <div class="form2"><label>Entry fee per player ($)<input type="number" step="1" min="0" name="fee" value="0"></label>${clubs.length ? `<label>Club member price ($, optional)<input type="number" step="1" min="0" name="memberFee"></label>` : ""}</div>
-    ${state.me.payouts.ready ? `<p class="small" style="color:var(--lime)">✓ Entry fees go to your payout account.</p>` : `<p class="small muted">Charging a fee? <a href="#/payouts">Set up payouts</a> first so the money reaches you.</p>`}
+    ${state.me.payouts.ready ? `<p class="small" style="color:var(--lime)">✓ You're set up to charge entry fees. <a href="#/payouts">Payment settings</a></p>` : `<p class="small muted">Charging a fee? Choose how players pay you in <a href="#/payouts">Payment settings</a> first.</p>`}
+    <label class="check"><input type="checkbox" name="listed" checked> Show on the public page, so people can find it without an account</label>
     <label class="check"><input type="checkbox" name="openNow" checked> Open registration now</label>
     <button class="btn block" type="submit">Create</button></form>`;
   // Only clubs where DUPR says this player is a director or organizer.
@@ -1012,12 +1155,12 @@ async function submitCreate(form) {
     capacity: num("capacity"), venue: fd.get("venue"), city: fd.get("city"), state: fd.get("state"), minRating: num("minRating"), maxRating: num("maxRating"),
     feeCents: Math.round((num("fee") ?? 0) * 100), memberFeeCents: num("memberFee") != null ? Math.round(num("memberFee") * 100) : undefined,
     submitToDupr: fd.get("submitToDupr") === "on", requireDuprVerified: fd.get("requireDuprVerified") === "on",
-    duprPlusOnly: fd.get("duprPlusOnly") === "on", duprClubId: fd.get("duprClubId") || undefined,
+    listed: fd.get("listed") === "on", duprPlusOnly: fd.get("duprPlusOnly") === "on", duprClubId: fd.get("duprClubId") || undefined,
   };
   const r = await run(() => api("POST", "/v1/events", body));
   if (!r) return;
   if (fd.get("openNow") === "on") {
-    if (isPaid(r.event) && !state.me.payouts.ready) toast("Saved as a draft. Set up payouts, then open registration.", true);
+    if (isPaid(r.event) && !state.me.payouts.ready) toast("Saved as a draft. Choose how players pay you in Payment settings, then open registration.", true);
     else await run(() => api("POST", `/v1/events/${r.event.id}/publish`));
   }
   go(`#/events/${r.event.id}`);
@@ -1050,7 +1193,7 @@ async function chatPage(id) {
       return `<div class="msg ${mine ? "mine" : ""}">${mine ? "" : avatar(p.players[m.userId], 28)}<div><div class="small muted">${mine ? "" : esc(first(p.players, m.userId))}</div>
         <div class="bubble">${esc(m.text)}</div>
         <div class="row" style="gap:4px;margin-top:2px">${reacts.map(([e, v]) => `<button class="react ${v.includes(me) ? "on" : ""}" data-act="react" data-chat="${esc(id)}" data-id="${esc(m.id)}" data-emoji="${esc(e)}">${esc(e)} ${v.length}</button>`).join("")}
-        <button class="react add" data-act="react-menu" data-chat="${esc(id)}" data-id="${esc(m.id)}" aria-label="React">＋</button><span class="tiny muted">${new Date(m.createdAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span></div></div></div>`;
+        <button class="react add" data-act="react-menu" data-chat="${esc(id)}" data-id="${esc(m.id)}" aria-label="React">＋</button><button class="react add" data-act="msg-menu" data-chat="${esc(id)}" data-id="${esc(m.id)}" data-user="${esc(m.userId)}" data-name="${esc(first(p.players, m.userId))}" data-mine="${mine ? 1 : ""}" data-mod="${p.canModerate ? 1 : ""}" aria-label="More">⋯</button><span class="tiny muted">${new Date(m.createdAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span></div></div></div>`;
     }).join("");
     if (!document.getElementById("msgs")) {
       view.innerHTML = `<div class="chat"><div class="row between"><h2>${esc(p.chat.title)}</h2>${p.chat.eventId ? `<a class="small" href="#/events/${esc(p.chat.eventId)}">Open event ›</a>` : ""}</div>
@@ -1094,7 +1237,9 @@ async function profile() {
       <button class="btn secondary" data-act="geo">Use my current location</button>
       <label>Search within <span id="dist-label">${Math.round(u.maxDistanceMiles)}</span> miles<input type="range" min="10" max="300" step="5" value="${u.maxDistanceMiles}" data-change="distance" style="height:auto;padding:0"></label>
       <span class="small muted">${u.lat != null ? "Home area set." : "Set your area to get tournament picks."}</span></div>
-    <div class="card stack"><h3>Getting paid (organizers)</h3>${me.payouts.ready ? `<b style="color:var(--lime)">✓ Payout account linked</b>` : ""}<a class="btn secondary" href="#/payouts">${me.payouts.ready ? "Manage payouts" : "Set up payouts"}</a></div>
+    <div class="card stack"><h3>Reminders</h3><label class="check"><input type="checkbox" data-change="emails" ${u.emailUpdates !== false ? "checked" : ""}> Email me when a game time is set, changed or coming up</label><span class="small muted">If you use the iPhone app, you get a notification there instead.</span></div>
+    ${me.blocked?.length ? `<div class="card stack"><h3>Blocked players</h3>${me.blocked.map((b) => `<div class="row between"><span>${esc(b.name)}</span><button class="btn secondary" data-act="unblock" data-id="${esc(b.id)}">Unblock</button></div>`).join("")}</div>` : ""}
+    <div class="card stack"><h3>Getting paid (organizers)</h3>${me.payouts.ready ? `<b style="color:var(--lime)">✓ Ready to charge entry fees</b>` : ""}<a class="btn secondary" href="#/payouts">Payment settings</a></div>
     <div class="card stack"><a href="../privacy.html">Privacy Policy</a><a href="../support.html">Support</a>
       ${LIVE ? "" : `<span class="small muted">Demo mode: sample data in this browser only. <button class="link" data-act="demo-reset">Reset the demo</button></span>`}
       <button class="btn secondary" data-act="signout">Sign out</button><button class="btn danger" data-act="delete-account">Delete account</button></div></div>`;
@@ -1215,16 +1360,59 @@ const actions = {
   "club-join": async (el) => { if (await run(() => api("POST", `/v1/clubs/${encodeURIComponent(el.dataset.id)}/join`))) route(); },
   "club-leave": async (el) => { if (confirm("Leave this club?") && (await run(() => api("POST", `/v1/clubs/${encodeURIComponent(el.dataset.id)}/leave`)))) route(); },
   "club-role": async (el) => { if (await run(() => api("PATCH", `/v1/clubs/${encodeURIComponent(el.dataset.id)}/members/${encodeURIComponent(el.dataset.user)}`, { role: el.dataset.role }))) route(); },
+  "mark-paid": async (el) => { if (confirm("Confirm this entry? Do this only once you have the money.") && (await run(() => api("POST", `/v1/events/${encodeURIComponent(state.detail.event.id)}/entries/${encodeURIComponent(el.dataset.id)}/paid`)))) { toast("Marked as paid. They're in.", true); route(); } },
+  "refund-preset": (el) => { document.getElementById("refund-policy").value = REFUNDS[Number(el.dataset.i)]; },
   "payout-onboard": async () => {
     const r = await run(() => api("POST", "/v1/payouts/onboard"));
     if (!r) return;
     if (LIVE) location.href = r.url;
-    else { await api("GET", "/v1/payouts/status"); toast("Payouts linked (demo).", true); route(); }
+    else { await api("GET", "/v1/payouts/status"); toast("Stripe connected (demo).", true); route(); }
   },
   "payout-dashboard": async () => { const r = await run(() => api("POST", "/v1/payouts/dashboard")); if (r) window.open(r.url, "_blank", "noopener"); },
   "dupr-sync": async () => { if ((state.me = (await run(() => api("POST", "/v1/dupr/sync"))) ?? state.me)) { state.form = null; toast("Synced with DUPR.", true); route(); } },
   "dupr-disconnect": async () => { if (confirm("Disconnect DUPR? You'll need to connect again to join DUPR events.")) { state.me = (await run(() => api("DELETE", "/v1/dupr/link"))) ?? state.me; route(); } },
   react: async (el) => { await run(() => api("POST", `/v1/chats/${encodeURIComponent(el.dataset.chat)}/messages/${encodeURIComponent(el.dataset.id)}/react`, { emoji: el.dataset.emoji })); state.renderChat?.(); },
+  "msg-menu": (el) => {
+    const d = el.dataset, at = `data-chat="${esc(d.chat)}" data-id="${esc(d.id)}" data-user="${esc(d.user)}" data-name="${esc(d.name)}"`;
+    el.outerHTML = `${d.mine ? "" : `<button class="react" data-act="msg-report" ${at}>Report</button><button class="react" data-act="block" ${at}>Block ${esc(d.name)}</button>`}${d.mine || d.mod ? `<button class="react" data-act="msg-remove" ${at}>Remove</button>` : ""}`;
+  },
+  "msg-report": async (el) => { if (confirm("Report this message? You won't see it anymore, and the organizer and PickleHeat support will look at it.") && (await run(() => api("POST", `/v1/chats/${encodeURIComponent(el.dataset.chat)}/messages/${encodeURIComponent(el.dataset.id)}/report`, { reason: "abuse" })))) { toast("Reported. Thanks for telling us.", true); state.renderChat?.(); } },
+  "msg-remove": async (el) => { if (confirm("Remove this message for everyone?") && (await run(() => api("DELETE", `/v1/chats/${encodeURIComponent(el.dataset.chat)}/messages/${encodeURIComponent(el.dataset.id)}`)))) state.renderChat?.(); },
+  block: async (el) => { if (!confirm(`Block ${el.dataset.name}? You won't see their messages, and they can't message you or join your games. You can undo this in Profile.`)) return; const me = await run(() => api("POST", "/v1/blocks", { userId: el.dataset.user })); if (me) { state.me = me; toast(`${el.dataset.name} is blocked.`, true); state.renderChat?.(); } },
+  unblock: async (el) => { const me = await run(() => api("DELETE", `/v1/blocks/${encodeURIComponent(el.dataset.id)}`)); if (me) { state.me = me; route(); } },
+  "open-heat": (el) => { state.eventTab[el.dataset.id] = "heats"; go(`#/events/${encodeURIComponent(el.dataset.id)}`); },
+  slot: async (el) => {
+    const h = state.heat, k = el.dataset.k, next = new Set(h.mine);
+    next.has(k) ? next.delete(k) : next.add(k);
+    h.mine = next; // quick taps build on each other
+    el.classList.toggle("on");
+    await run(() => api("PUT", `/v1/groups/${encodeURIComponent(h.group.id)}/times`, { slots: [...next] }));
+    clearTimeout(state.slotTimer);
+    state.slotTimer = setTimeout(() => { if (location.hash.startsWith("#/events/") && document.querySelector(".heat-times") && !document.querySelector("#play-slot form")) { const y = scrollY; route().then(() => scrollTo(0, y)); } }, 900);
+  },
+  "play-form": (el) => {
+    const { group: g, times, venue } = state.heat, [day, part] = (el.dataset.k ?? g.play?.at.replace("T", ":") ?? times.days[0]).split(":");
+    const time = el.dataset.k ? PARTS.find((p) => p[0] === part)[3] : g.play?.at.slice(11) ?? "18:00";
+    const box = document.getElementById("play-slot");
+    box.innerHTML = `<form class="stack" data-form="play" style="gap:8px;border-top:1px solid var(--line);padding-top:10px"><h3>Set the time and place</h3><div class="form2"><label>Day<input type="date" name="date" required min="${localToday()}" value="${day}"></label><label>Time<input type="time" name="time" required value="${time}"></label></div><label>Courts<input name="place" maxlength="120" value="${esc(g.play?.place ?? venue)}"></label><div class="row"><button class="btn" type="submit">Tell everyone</button><button class="btn secondary" type="button" data-act="play-cancel">Cancel</button></div></form>`;
+    box.querySelector("[name=time]").focus();
+  },
+  "play-cancel": () => { document.getElementById("play-slot").innerHTML = ""; },
+  "play-clear": async () => { if (confirm("Clear the time? Everyone in the heat is told.") && (await run(() => api("DELETE", `/v1/groups/${encodeURIComponent(state.heat.group.id)}/play`)))) route(); },
+  calendar: (el) => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([calendarFile(el.dataset.title, el.dataset.at, el.dataset.place)], { type: "text/calendar" }));
+    a.download = "pickleheat.ics";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+  },
+  "game-join": async (el) => { if (await run(() => api("POST", `/v1/games/${encodeURIComponent(el.dataset.id)}/join`))) { toast("You're in. See you on the court!", true); route(); } },
+  "game-leave": async (el) => { if (confirm(el.dataset.host ? "Cancel this game? Everyone in it is told." : "Give up your spot?") && (await run(() => api("POST", `/v1/games/${encodeURIComponent(el.dataset.id)}/leave`)))) route(); },
+  "game-share": async (el) => {
+    const url = `${location.origin}${location.pathname}#/games/${el.dataset.id}`;
+    if (navigator.share) navigator.share({ title: "Open play", text: "Join my pickleball game", url }).catch(() => {});
+    else { await navigator.clipboard?.writeText(url); toast("Link copied", true); }
+  },
   "react-menu": (el) => {
     const pick = ["👍", "🔥", "😂", "🏓", "❤️", "👏"];
     el.outerHTML = pick.map((e) => `<button class="react" data-act="react" data-chat="${esc(el.dataset.chat)}" data-id="${esc(el.dataset.id)}" data-emoji="${e}">${e}</button>`).join("");
@@ -1232,6 +1420,20 @@ const actions = {
 };
 
 const forms = {
+  play: async (form) => {
+    const fd = new FormData(form);
+    if (await run(() => api("PUT", `/v1/groups/${encodeURIComponent(state.heat.group.id)}/play`, Object.fromEntries(fd)))) { toast("Set. Everyone in your heat knows.", true); route(); }
+  },
+  game: async (form) => {
+    const b = Object.fromEntries(new FormData(form));
+    for (const k of ["spots", "minRating", "maxRating"]) b[k] = b[k] === "" ? undefined : Number(b[k]);
+    const r = await run(() => api("POST", "/v1/games", b));
+    if (r) { toast("Posted. Share the link to fill it.", true); go(`#/games/${r.game.id}`); }
+  },
+  "next-season": async (form) => {
+    const r = await run(() => api("POST", `/v1/events/${encodeURIComponent(state.detail.event.id)}/next-season`, { startDate: new FormData(form).get("startDate") }));
+    if (r) { toast("Draft ready. Open registration when you are.", true); go(`#/events/${r.event.id}`); }
+  },
   forgot: async (form) => {
     const email = new FormData(form).get("email");
     const r = await run(() => api("POST", "/v1/auth/password/forgot", { email }));
@@ -1248,6 +1450,7 @@ const forms = {
   },
   score: submitScore,
   register: submitRegister,
+  "pay-settings": savePaySettings,
   create: submitCreate,
   club: async (form) => {
     const fd = new FormData(form);
@@ -1300,6 +1503,13 @@ document.addEventListener("change", async (ev) => {
     for (const o of fmt.options) o.disabled = individual(el.value) && !["doubles", "mixed"].includes(o.value);
     if (fmt.selectedOptions[0]?.disabled) fmt.value = "doubles";
     el.form.elements.gamesPerMatch.value = individual(el.value) ? 2 : 1;
+  } else if (k === "find") {
+    state.findBy[el.name] = el.value.trim();
+    find();
+  } else if (k === "listed") {
+    if (await run(() => api("PUT", `/v1/events/${encodeURIComponent(state.detail.event.id)}/listing`, { listed: el.checked }))) { state.found = null; toast(el.checked ? "On the public page." : "Off the public page.", true); } else el.checked = !el.checked;
+  } else if (k === "emails") {
+    state.me = (await run(() => api("PATCH", "/v1/me", { emailUpdates: el.checked }))) ?? state.me;
   } else if (k === "gender") {
     state.me = (await run(() => api("PATCH", "/v1/me", { gender: el.value || null }))) ?? state.me;
   } else if (k === "distance") {
@@ -1308,6 +1518,7 @@ document.addEventListener("change", async (ev) => {
   }
 });
 document.addEventListener("input", (ev) => {
+  if (ev.target.dataset?.change === "fee-calc") document.getElementById("fee-calc").innerHTML = feeTable(Math.round(Number(ev.target.value) * 100), state.payFee);
   if (ev.target.dataset?.change === "distance") document.getElementById("dist-label").textContent = ev.target.value;
 });
 

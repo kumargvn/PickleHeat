@@ -12,7 +12,7 @@ WEB_APP_URL = "https://thepickleheat.com/app/"
 APPLE_AUDIENCES = "com.gudivada.pickleheat"
 # Sign in with Google: the OAuth client ID from Google Cloud (same value as GOOGLE_CLIENT_ID in docs/app/config.js).
 GOOGLE_CLIENT_IDS = ""
-PLATFORM_FEE_BPS = "0"
+# Stripe and the PickleHeat fee are set by the "Stripe account" workflow (Actions tab), not here.
 DUPR_ENV = "uat"
 ALLOW_DEV_AUTH = "false"
 # Password reset and email confirmation go out through Resend. Set the secret RESEND_API_KEY, and a sender

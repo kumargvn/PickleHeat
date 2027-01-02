@@ -26,6 +26,7 @@ struct CreateEventView: View {
     @State private var memberFee: Double = 0
     @State private var hasMemberPrice = false
     @State private var submitToDupr = true
+    @State private var listed = true
     @State private var requireDupr = true
     @State private var openNow = true
 
@@ -104,6 +105,7 @@ struct CreateEventView: View {
                 }
                 Toggle("Send results to DUPR", isOn: $submitToDupr)
                 Toggle("DUPR-connected players only", isOn: $requireDupr)
+                Toggle("Show on the public league page", isOn: $listed)
             } header: { Text("DUPR") } footer: {
                 Text("Confirmed scores wait for your review. You send them to DUPR.")
             }
@@ -128,7 +130,7 @@ struct CreateEventView: View {
                     HStack {
                         Image(systemName: model.me?.payouts.ready == true ? "checkmark.circle.fill" : "building.columns.fill")
                             .foregroundStyle(model.me?.payouts.ready == true ? Theme.lime : Theme.coral)
-                        Text(model.me?.payouts.ready == true ? "Fees go to your payout account" : "Set up payouts on the website first")
+                        Text(model.me?.payouts.ready == true ? "Ready to charge entry fees" : "Choose how players pay you first")
                         Spacer()
                         if model.me?.payouts.ready != true {
                             Button("Set up") { Task { await model.setUpPayouts() } }.bold()
@@ -137,7 +139,7 @@ struct CreateEventView: View {
                 }
                 Toggle("Open registration now", isOn: $openNow)
             } header: { Text("Entry") } footer: {
-                Text("Players pay entry fees on the PickleHeat website, straight to your payout account.")
+                Text("Players finish paying on the PickleHeat website, by card or directly to you.")
             }
         }
         .scrollContentBackground(.hidden)
@@ -171,13 +173,13 @@ struct CreateEventView: View {
             gamesPerMatch: gamesPerMatch, venue: venue, city: city, state: state, lat: coords?.latitude, lng: coords?.longitude,
             minRating: useRange ? minRating : nil, maxRating: useRange ? maxRating : nil, capacity: capacity,
             feeCents: Int((fee * 100).rounded()), memberFeeCents: clubID != nil && hasMemberPrice ? Int((memberFee * 100).rounded()) : nil,
-            requireDuprVerified: requireDupr, submitToDupr: submitToDupr
+            requireDuprVerified: requireDupr, submitToDupr: submitToDupr, listed: listed
         )
         await model.run {
             let ev = try await model.api.createEvent(draft)
             if openNow {
                 if ev.isPaid && model.me?.payouts.ready != true {
-                    model.notice = "Saved as a draft. Set up payouts, then open registration from the event page."
+                    model.notice = "Saved as a draft. Choose how players pay you, then open registration from the event page."
                 } else {
                     try await model.api.publish(ev.id)
                 }
@@ -294,7 +296,7 @@ struct RegisterView: View {
             Text(r.entry.status == .waitlisted ? "We'll notify you if a spot opens." : r.payOnWeb ? "Pay \(money(r.amountCents)) on the PickleHeat website to confirm your spot." : "See you on the court. Check the event chat for details.")
                 .foregroundStyle(Theme.muted)
             if r.payOnWeb {
-                Button("Pay on pickleheat.app") {
+                Button("Pay on the website") {
                     Task {
                         if model.isDemo { await model.demoPay(entryID: r.entry.id) } else { await model.openOnWeb("entries/\(r.entry.id)/pay") }
                         await onDone()

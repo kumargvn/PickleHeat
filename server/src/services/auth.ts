@@ -1,5 +1,7 @@
 // Accounts: Sign in with Apple, Sign in with Google, email + password, sessions, and app → web handoff links.
 
+import { leaveGame } from "./games";
+import { emailBody } from "./social";
 import { forgetDupr } from "./duprAccess";
 import { checkPassword, hashPassword, signJwt, verifyJwt } from "../adapters/crypto";
 import { db } from "../db";
@@ -128,12 +130,6 @@ async function mayEmail(deps: Deps, kind: string, email: string): Promise<boolea
   return true;
 }
 
-function emailBody(title: string, line: string, button: string, url: string, footer: string) {
-  const text = `${title}\n\n${line}\n\n${url}\n\n${footer}`;
-  const html = `<div style="font-family:-apple-system,Segoe UI,sans-serif;max-width:480px;margin:0 auto;padding:24px;color:#0A0F24"><h2 style="margin:0 0 12px">${title}</h2><p style="font-size:16px;line-height:1.5">${line}</p><p><a href="${url}" style="display:inline-block;background:#0A0F24;color:#D4FF3A;padding:14px 22px;border-radius:12px;text-decoration:none;font-weight:700">${button}</a></p><p style="font-size:13px;color:#555">${footer}</p></div>`;
-  return { text, html };
-}
-
 /** Links are only handed back in the response where no real email goes out (local development and demo mode). */
 const devLink = (deps: Deps, url: string) => (deps.config.allowDevAuth && !deps.email.live ? url : undefined);
 
@@ -224,8 +220,12 @@ export async function deleteAccount(deps: Deps, userId: string): Promise<void> {
   if (u?.email) await d.credentials.delete(u.email.toLowerCase());
   await forgetDupr(deps, userId);
   await d.payouts.delete(userId);
+  await d.paymentSettings.delete(userId);
   for (const m of await d.members.find({ userId })) await d.members.delete(m.id);
   for (const n of await d.notifications.find({ userId })) await d.notifications.delete(n.id);
+  for (const b of [...(await d.blocks.find({ userId })), ...(await d.blocks.find({ blockedId: userId }))]) await d.blocks.delete(b.id);
+  for (const x of await d.availability.find({ userId })) await d.availability.delete(x.id);
+  for (const g of await d.games.find({ playerIds: [userId], status: "open" })) if (u) await leaveGame(deps, g.id, u);
   for (const dev of await d.devices.find({ userId })) await d.devices.delete(dev.id);
   // Results and entries stay (other players' standings depend on them); the name is gone.
   await d.users.delete(userId);

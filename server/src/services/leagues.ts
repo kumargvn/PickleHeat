@@ -7,6 +7,7 @@ import { HttpError } from "../http";
 import type { Attendance, Deps, Match, PickleHeatEvent, PlayGroup, RankRow, Round, SubRequest } from "../ports";
 import { queueForReview } from "./duprSync";
 import { isIndividual } from "./events";
+import { timesView, type TimesView } from "./heatTimes";
 import { canManage, clubRole, playerInfo, ratingOf, requireManager, type PlayerInfo } from "./people";
 import { addChatMembers, createChat, notify, postMessage, removeChatMember } from "./social";
 
@@ -73,7 +74,7 @@ export async function startRound(deps: Deps, ev: PickleHeatEvent, actorId: strin
       };
       await db(deps).matches.put(m);
     }
-    await postMessage(deps, chat.id, null, `Hey all, you're in the same heat for Round ${round.number} of ${ev.name}. Use this chat to coordinate a time & place to play! Games: ${players.length === 4 ? 3 : 5} matches × ${ev.gamesPerMatch} game${ev.gamesPerMatch > 1 ? "s" : ""}, rotating partners.`);
+    await postMessage(deps, chat.id, null, `Hey all, you're in the same heat for Round ${round.number} of ${ev.name}. Open your heat and tap when you can play. The app finds a time that works, and this chat is for the rest. Games: ${players.length === 4 ? 3 : 5} matches × ${ev.gamesPerMatch} game${ev.gamesPerMatch > 1 ? "s" : ""}, rotating partners.`);
     await notify(deps, players, { kind: "grouped", title: `Round ${round.number}: you're in Heat ${gi + 1}`, body: players.map((p) => info[p].name.split(" ")[0]).join(", "), link: `chats/${chat.id}` });
   }
   if (byes.length) await notify(deps, byes, { kind: "bye", title: `Round ${round.number}: you sit out`, body: "The player count didn't split into heats this round. You keep your spot.", link: `events/${ev.id}` });
@@ -208,6 +209,8 @@ export interface RoundView {
   subs: SubRequest[];
   tags: Record<string, MatchTag[]>;
   players: Record<string, PlayerInfo>;
+  /** My heat only: when everyone can play. */
+  times: TimesView | null;
 }
 
 export async function roundView(deps: Deps, round: Round, userId: string): Promise<RoundView> {
@@ -225,17 +228,20 @@ export async function roundView(deps: Deps, round: Round, userId: string): Promi
   }
   const att = await db(deps).attendance.get(`${round.id}:${userId}`);
   const inLeague = (await confirmedPlayers(deps, ev)).includes(userId);
+  const manager = await canManage(deps, ev, userId), mine = groups.find((g) => g.playerIds.includes(userId));
   return {
     round,
     groups: groups.map((g) => {
       const ms = matches.filter((m) => m.groupId === g.id).sort((a, b) => a.id.localeCompare(b.id));
-      return { group: g, matches: ms, standings: playerStats(resultsOf(ms)) };
+      // Where people will be is for the heat and the organizer.
+      return { group: manager || g.playerIds.includes(userId) ? g : { ...g, play: null }, matches: ms, standings: playerStats(resultsOf(ms)) };
     }),
     myGroupId: groups.find((g) => g.playerIds.includes(userId))?.id ?? null,
     myAttendance: att?.status ?? (inLeague ? "confirmed" : null),
     subs,
     tags,
     players,
+    times: mine && round.status === "in_progress" ? await timesView(deps, ev, round, mine) : null,
   };
 }
 

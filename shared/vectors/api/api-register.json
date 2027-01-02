@@ -1,6 +1,6 @@
 {
  "entry": {
-  "id": "id00293",
+  "id": "id00299",
   "eventId": "id00253",
   "playerIds": [
    "u-demo"
@@ -9,7 +9,7 @@
   "teamRating": 4.12,
   "status": "pending_payment",
   "comped": false,
-  "createdAt": "2026-11-07T15:04:53.000Z"
+  "createdAt": "2026-11-07T15:04:59.000Z"
  },
  "amountCents": 3000,
  "payOnWeb": true,

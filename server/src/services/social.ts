@@ -2,6 +2,7 @@
 
 import { db } from "../db";
 import { HttpError } from "../http";
+import { clean as mask, visibleTo } from "./safety";
 import type { Chat, ChatKind, Deps, Device, Message, Notification, PushMessage } from "../ports";
 
 // ---------- notifications ----------
@@ -13,6 +14,32 @@ export async function notify(deps: Deps, userIds: string[], n: { kind: string; t
     await db(deps).notifications.put(doc);
   }
   await push(deps, [...new Set(userIds)], { title: n.title, body: n.body, link: n.link });
+  await emailThem(deps, [...new Set(userIds)], n);
+}
+
+/** Words can come from players, so the HTML side is escaped. */
+export function emailBody(title: string, line: string, button: string, url: string, footer: string) {
+  const text = `${title}\n\n${line}\n\n${url}\n\n${footer}`;
+  const h = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+  const html = `<div style="font-family:-apple-system,Segoe UI,sans-serif;max-width:480px;margin:0 auto;padding:24px;color:#0A0F24"><h2 style="margin:0 0 12px">${h(title)}</h2><p style="font-size:16px;line-height:1.5">${h(line)}</p><p><a href="${h(url)}" style="display:inline-block;background:#0A0F24;color:#D4FF3A;padding:14px 22px;border-radius:12px;text-decoration:none;font-weight:700">${h(button)}</a></p><p style="font-size:13px;color:#555">${h(footer)}</p></div>`;
+  return { text, html };
+}
+
+/** What's worth an email to someone without the iPhone app. Results and chat stay in the app. */
+const EMAILED = new Set(["heat_time", "heat_soon", "heat_times", "game_soon", "game_cancelled"]);
+
+/** Never throws: the in-app notification is the record. Only confirmed addresses, and only if the player hasn't turned it off. */
+async function emailThem(deps: Deps, userIds: string[], n: { kind: string; title: string; body: string; link: string | null }): Promise<void> {
+  if (!EMAILED.has(n.kind)) return;
+  for (const id of userIds) {
+    try {
+      const u = await db(deps).users.get(id);
+      if (!u?.email || !u.emailVerified || u.emailUpdates === false || (await db(deps).devices.find({ userId: id })).length) continue;
+      await deps.email.send({ to: u.email, subject: n.title, ...emailBody(n.title, n.body, "Open PickleHeat", `${deps.config.webAppUrl}#/${n.link ?? "home"}`, "You get this because you're playing on PickleHeat. Turn these emails off in Profile.") });
+    } catch (e) {
+      console.error("email failed", (e as Error).message);
+    }
+  }
 }
 
 // ---------- push (iPhone lock screen) ----------
@@ -102,7 +129,7 @@ export async function postMessage(deps: Deps, chatId: string, userId: string | n
   const chat = await db(deps).chats.get(chatId);
   if (!chat) throw new HttpError(404, "Chat not found", "not_found");
   if (userId && !chat.memberIds.includes(userId)) throw new HttpError(403, "You're not in this chat", "forbidden");
-  const clean = text.trim().slice(0, 2000);
+  const words = text.trim().slice(0, 2000), clean = userId ? mask(words) : words;
   if (!clean) throw new HttpError(422, "Message is empty", "invalid");
   // Keep ids sortable by time so "after" queries and ordering are simple. Two messages in the same
   // millisecond would sort at random, so each one is at least 1 ms after the chat's last.
@@ -114,7 +141,8 @@ export async function postMessage(deps: Deps, chatId: string, userId: string | n
     await markChatRead(deps, chatId, userId, m.createdAt);
     // Chat messages reach the lock screen too (no entry in the notification list: the chat badge covers that).
     const sender = (await db(deps).users.get(userId))?.name.split(" ")[0] ?? "Someone";
-    await push(deps, chat.memberIds.filter((id) => id !== userId), { title: chat.title, body: `${sender}: ${clean.slice(0, 140)}`, link: `chats/${chat.id}` });
+    const blockers = new Set((await db(deps).blocks.find({ blockedId: userId })).map((b) => b.userId));
+    await push(deps, chat.memberIds.filter((id) => id !== userId && !blockers.has(id)), { title: chat.title, body: `${sender}: ${clean.slice(0, 140)}`, link: `chats/${chat.id}` });
   }
   return m;
 }
@@ -144,7 +172,7 @@ export async function messages(deps: Deps, chatId: string, userId: string, after
   const chat = await db(deps).chats.get(chatId);
   if (!chat) throw new HttpError(404, "Chat not found", "not_found");
   if (!chat.memberIds.includes(userId)) throw new HttpError(403, "You're not in this chat", "forbidden");
-  const all = (await db(deps).messages.find({ chatId })).sort((a, b) => a.id.localeCompare(b.id));
+  const all = (await db(deps).messages.find({ chatId })).sort((a, b) => a.id.localeCompare(b.id)).filter(await visibleTo(deps, userId));
   const list = after ? all.filter((m) => m.createdAt > after) : all.slice(-200);
   if (all.length) await markChatRead(deps, chatId, userId, all[all.length - 1].createdAt);
   return list;
@@ -158,9 +186,9 @@ export interface ChatSummary {
 
 export async function myChats(deps: Deps, userId: string): Promise<ChatSummary[]> {
   const chats = await db(deps).chats.find({ memberIds: [userId] });
-  const out: ChatSummary[] = [];
+  const out: ChatSummary[] = [], visible = await visibleTo(deps, userId);
   for (const chat of chats) {
-    const msgs = (await db(deps).messages.find({ chatId: chat.id })).sort((a, b) => a.id.localeCompare(b.id));
+    const msgs = (await db(deps).messages.find({ chatId: chat.id })).sort((a, b) => a.id.localeCompare(b.id)).filter(visible);
     const read = await db(deps).reads.get(`${chat.id}:${userId}`);
     const unread = msgs.filter((m) => m.userId !== userId && (!read || m.createdAt > read.at)).length;
     out.push({ chat, lastMessage: msgs[msgs.length - 1] ?? null, unread });

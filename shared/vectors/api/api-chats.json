@@ -2,10 +2,10 @@
  "chats": [
   {
    "chat": {
-    "id": "id00285",
+    "id": "id00291",
     "kind": "event",
     "title": "Tuesday Team League",
-    "eventId": "id00280",
+    "eventId": "id00286",
     "groupId": null,
     "clubId": null,
     "memberIds": [
@@ -20,7 +20,7 @@
      "u-sofia"
     ],
     "lastMessageAt": null,
-    "createdAt": "2026-11-07T15:04:45.000Z"
+    "createdAt": "2026-11-07T15:04:51.000Z"
    },
    "lastMessage": null,
    "unread": 0
@@ -46,7 +46,7 @@
     "id": "00mw6jalgo-id00250",
     "chatId": "id00229",
     "userId": "u-tyler",
-    "text": "Thursday works! I'll bring balls 🎾",
+    "text": "Same here. Tap your times and we'll lock one in. I'll bring balls 🎾",
     "createdAt": "2026-11-07T15:04:09.000Z",
     "reactions": {}
    },
@@ -73,7 +73,7 @@
     "id": "00mw6j8vqg-id00170",
     "chatId": "id00169",
     "userId": null,
-    "text": "Hey all, you're in the same heat for Round 3 of Sunrise Heat Climb. Use this chat to coordinate a time & place to play! Games: 3 matches × 2 games, rotating partners.",
+    "text": "Hey all, you're in the same heat for Round 3 of Sunrise Heat Climb. Open your heat and tap when you can play. The app finds a time that works, and this chat is for the rest. Games: 3 matches × 2 games, rotating partners.",
     "createdAt": "2026-11-07T15:02:49.000Z",
     "reactions": {}
    },
@@ -100,7 +100,7 @@
     "id": "00mw6j7q2g-id00116",
     "chatId": "id00115",
     "userId": null,
-    "text": "Hey all, you're in the same heat for Round 2 of Sunrise Heat Climb. Use this chat to coordinate a time & place to play! Games: 3 matches × 2 games, rotating partners.",
+    "text": "Hey all, you're in the same heat for Round 2 of Sunrise Heat Climb. Open your heat and tap when you can play. The app finds a time that works, and this chat is for the rest. Games: 3 matches × 2 games, rotating partners.",
     "createdAt": "2026-11-07T15:01:55.000Z",
     "reactions": {}
    },
@@ -127,7 +127,7 @@
     "id": "00mw6j6keg-id00062",
     "chatId": "id00061",
     "userId": null,
-    "text": "Hey all, you're in the same heat for Round 1 of Sunrise Heat Climb. Use this chat to coordinate a time & place to play! Games: 3 matches × 2 games, rotating partners.",
+    "text": "Hey all, you're in the same heat for Round 1 of Sunrise Heat Climb. Open your heat and tap when you can play. The app finds a time that works, and this chat is for the rest. Games: 3 matches × 2 games, rotating partners.",
     "createdAt": "2026-11-07T15:01:01.000Z",
     "reactions": {}
    },

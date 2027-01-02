@@ -4,7 +4,7 @@ import { ChainedIdentityVerifier, AppleIdentityVerifier, DevIdentityVerifier, Go
 import { DuprHttpProvider, MockDuprProvider } from "./adapters/dupr";
 import { LogEmailSender, ResendEmailSender } from "./adapters/email";
 import { ApnsPushSender, LogPushSender } from "./adapters/push";
-import { MockPaymentProvider, StripeConnectProvider } from "./adapters/payments";
+import { MockPaymentProvider, PaymentsOff, StripeConnectProvider } from "./adapters/payments";
 import { SampleTournamentSource } from "./adapters/sample";
 import { FluidPbSource, PickleballComSource, PickleHeatEventsSource } from "./adapters/tournamentSources";
 import type { Deps, PickleHeatEvent, Store, TournamentSource } from "./ports";
@@ -17,7 +17,10 @@ export interface Env {
   GOOGLE_CLIENT_IDS?: string; // comma separated OAuth client IDs; leave empty to turn Google sign-in off
   ALLOW_DEV_AUTH?: string;
   PLATFORM_FEE_BPS?: string;
+  PLATFORM_FEE_FIXED_CENTS?: string;
   // Email (password reset, email confirmation): leave empty and no email is sent
+  /** Where reported chat messages go. */
+  SUPPORT_EMAIL?: string;
   RESEND_API_KEY?: string;
   EMAIL_FROM?: string; // "PickleHeat <hello@yourdomain.com>", a sender verified in Resend
   // iPhone push notifications: an APNs auth key (.p8) from Apple Developer → Keys. Leave empty and none are sent.
@@ -29,7 +32,9 @@ export interface Env {
   DUPR_ENV?: string; // "uat" | "production"
   DUPR_CLIENT_KEY?: string;
   DUPR_CLIENT_SECRET?: string;
-  // Stripe: leave empty to use mock payments
+  // Stripe: the "Stripe account" workflow sets all four. Without them, payments are off (stand-in payments in development).
+  STRIPE_MODE?: string; // "test", "live" or "off"
+  STRIPE_ACCOUNT_ID?: string;
   STRIPE_SECRET_KEY?: string;
   STRIPE_WEBHOOK_SECRET?: string;
   // Tournament feeds
@@ -52,9 +57,10 @@ export function buildDeps(env: Env, store: Store): Deps {
     ? new DuprHttpProvider({ env: env.DUPR_ENV === "production" ? "production" : "uat", clientKey: env.DUPR_CLIENT_KEY, clientSecret: env.DUPR_CLIENT_SECRET })
     : new MockDuprProvider(base);
 
-  const payments = env.STRIPE_SECRET_KEY && env.STRIPE_WEBHOOK_SECRET
-    ? new StripeConnectProvider(env.STRIPE_SECRET_KEY, env.STRIPE_WEBHOOK_SECRET)
-    : new MockPaymentProvider(base);
+  // Stand-in payments mark entries paid without money, so the live site never uses them.
+  const payments = env.STRIPE_MODE !== "off" && env.STRIPE_SECRET_KEY && env.STRIPE_WEBHOOK_SECRET
+    ? new StripeConnectProvider(env.STRIPE_SECRET_KEY, env.STRIPE_WEBHOOK_SECRET, env.STRIPE_ACCOUNT_ID)
+    : allowDevAuth ? new MockPaymentProvider(base) : new PaymentsOff();
 
   const webAppUrl = env.WEB_APP_URL ?? `${base}/`;
   const sources: TournamentSource[] = [
@@ -80,7 +86,9 @@ export function buildDeps(env: Env, store: Store): Deps {
       jwtSecret: env.JWT_SECRET,
       appScheme: "pickleheat",
       webAppUrl,
-      platformFeeBps: Number(env.PLATFORM_FEE_BPS ?? 0),
+      supportEmail: env.SUPPORT_EMAIL || "ramkumar.gudivada@gmail.com",
+      platformFeeBps: Number(env.PLATFORM_FEE_BPS || 0),
+      platformFeeFixedCents: Number(env.PLATFORM_FEE_FIXED_CENTS || 0),
       allowDevAuth,
     },
     now: () => new Date(),

@@ -1,6 +1,6 @@
 {
  "event": {
-  "id": "id00280",
+  "id": "id00286",
   "organizerId": "u-ana",
   "clubId": "id00001",
   "kind": "league",
@@ -30,8 +30,10 @@
   "duprClubId": null,
   "duprClubName": null,
   "status": "in_progress",
+  "listed": false,
+  "previousId": null,
   "ladder": [],
-  "createdAt": "2026-11-07T15:04:40.000Z"
+  "createdAt": "2026-11-07T15:04:46.000Z"
  },
  "club": {
   "id": "id00001",
@@ -39,8 +41,8 @@
  },
  "isManager": false,
  "myEntry": {
-  "id": "id00281",
-  "eventId": "id00280",
+  "id": "id00287",
+  "eventId": "id00286",
   "playerIds": [
    "u-demo",
    "u-priya"
@@ -54,8 +56,8 @@
  "myPriceCents": 0,
  "entries": [
   {
-   "id": "id00281",
-   "eventId": "id00280",
+   "id": "id00287",
+   "eventId": "id00286",
    "playerIds": [
     "u-demo",
     "u-priya"
@@ -67,8 +69,8 @@
    "createdAt": "2026-11-07T15:00:00.000Z"
   },
   {
-   "id": "id00282",
-   "eventId": "id00280",
+   "id": "id00288",
+   "eventId": "id00286",
    "playerIds": [
     "u-ben",
     "u-kara"
@@ -80,8 +82,8 @@
    "createdAt": "2026-11-07T15:00:00.000Z"
   },
   {
-   "id": "id00283",
-   "eventId": "id00280",
+   "id": "id00289",
+   "eventId": "id00286",
    "playerIds": [
     "u-luis",
     "u-emma"
@@ -93,8 +95,8 @@
    "createdAt": "2026-11-07T15:00:00.000Z"
   },
   {
-   "id": "id00284",
-   "eventId": "id00280",
+   "id": "id00290",
+   "eventId": "id00286",
    "playerIds": [
     "u-noah",
     "u-sofia"
@@ -192,16 +194,16 @@
  },
  "matches": [
   {
-   "id": "id00286",
-   "eventId": "id00280",
+   "id": "id00292",
+   "eventId": "id00286",
    "roundId": null,
    "groupId": null,
    "round": 1,
    "pool": null,
    "bracket": null,
    "label": "Week 1",
-   "homeEntryId": "id00281",
-   "awayEntryId": "id00283",
+   "homeEntryId": "id00287",
+   "awayEntryId": "id00289",
    "homePlayers": [
     "u-demo",
     "u-priya"
@@ -235,16 +237,16 @@
    "duprSubmittedAt": null
   },
   {
-   "id": "id00287",
-   "eventId": "id00280",
+   "id": "id00293",
+   "eventId": "id00286",
    "roundId": null,
    "groupId": null,
    "round": 1,
    "pool": null,
    "bracket": null,
    "label": "Week 1",
-   "homeEntryId": "id00282",
-   "awayEntryId": "id00284",
+   "homeEntryId": "id00288",
+   "awayEntryId": "id00290",
    "homePlayers": [
     "u-ben",
     "u-kara"
@@ -278,16 +280,16 @@
    "duprSubmittedAt": null
   },
   {
-   "id": "id00288",
-   "eventId": "id00280",
+   "id": "id00294",
+   "eventId": "id00286",
    "roundId": null,
    "groupId": null,
    "round": 2,
    "pool": null,
    "bracket": null,
    "label": "Week 2",
-   "homeEntryId": "id00284",
-   "awayEntryId": "id00281",
+   "homeEntryId": "id00290",
+   "awayEntryId": "id00287",
    "homePlayers": [
     "u-noah",
     "u-sofia"
@@ -312,16 +314,16 @@
    "duprError": null
   },
   {
-   "id": "id00289",
-   "eventId": "id00280",
+   "id": "id00295",
+   "eventId": "id00286",
    "roundId": null,
    "groupId": null,
    "round": 2,
    "pool": null,
    "bracket": null,
    "label": "Week 2",
-   "homeEntryId": "id00282",
-   "awayEntryId": "id00283",
+   "homeEntryId": "id00288",
+   "awayEntryId": "id00289",
    "homePlayers": [
     "u-ben",
     "u-kara"
@@ -346,16 +348,16 @@
    "duprError": null
   },
   {
-   "id": "id00290",
-   "eventId": "id00280",
+   "id": "id00296",
+   "eventId": "id00286",
    "roundId": null,
    "groupId": null,
    "round": 3,
    "pool": null,
    "bracket": null,
    "label": "Week 3",
-   "homeEntryId": "id00281",
-   "awayEntryId": "id00282",
+   "homeEntryId": "id00287",
+   "awayEntryId": "id00288",
    "homePlayers": [
     "u-demo",
     "u-priya"
@@ -380,16 +382,16 @@
    "duprError": null
   },
   {
-   "id": "id00291",
-   "eventId": "id00280",
+   "id": "id00297",
+   "eventId": "id00286",
    "roundId": null,
    "groupId": null,
    "round": 3,
    "pool": null,
    "bracket": null,
    "label": "Week 3",
-   "homeEntryId": "id00284",
-   "awayEntryId": "id00283",
+   "homeEntryId": "id00290",
+   "awayEntryId": "id00289",
    "homePlayers": [
     "u-noah",
     "u-sofia"
@@ -419,7 +421,7 @@
    "pool": null,
    "table": [
     {
-     "entrant": "id00281",
+     "entrant": "id00287",
      "played": 1,
      "wins": 1,
      "losses": 0,
@@ -428,7 +430,7 @@
      "diff": 4
     },
     {
-     "entrant": "id00282",
+     "entrant": "id00288",
      "played": 1,
      "wins": 1,
      "losses": 0,
@@ -437,7 +439,7 @@
      "diff": 1
     },
     {
-     "entrant": "id00284",
+     "entrant": "id00290",
      "played": 1,
      "wins": 0,
      "losses": 1,
@@ -446,7 +448,7 @@
      "diff": -1
     },
     {
-     "entrant": "id00283",
+     "entrant": "id00289",
      "played": 1,
      "wins": 0,
      "losses": 1,
@@ -459,9 +461,10 @@
  ],
  "rounds": [],
  "currentRoundId": null,
- "chatId": "id00285",
+ "chatId": "id00291",
+ "payment": null,
  "money": null,
  "invites": [],
- "joinUrl": "https://demo.pickleheat.app/app/#/join/id00280",
+ "joinUrl": "https://demo.pickleheat.app/app/#/join/id00286",
  "duprReview": null
 }

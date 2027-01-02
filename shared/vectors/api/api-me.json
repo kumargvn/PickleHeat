@@ -3,6 +3,7 @@
   "id": "u-demo",
   "email": "demo@example.com",
   "emailVerified": false,
+  "emailUpdates": true,
   "hasPassword": false,
   "name": "Jordan Reyes",
   "gender": "m",
@@ -20,8 +21,8 @@
   "doublesRating": 4.12,
   "singlesRating": 3.86,
   "doublesReliability": 100,
-  "ratingUpdatedAt": "2026-11-07T15:04:52.000Z",
-  "matchesSyncedAt": "2026-11-07T15:04:52.000Z"
+  "ratingUpdatedAt": "2026-11-07T15:04:58.000Z",
+  "matchesSyncedAt": "2026-11-07T15:04:58.000Z"
  },
  "form": {
   "score": 74,
@@ -32,6 +33,7 @@
   "linked": false,
   "ready": false
  },
+ "blocked": [],
  "unread": {
   "notifications": 9,
   "chats": 4

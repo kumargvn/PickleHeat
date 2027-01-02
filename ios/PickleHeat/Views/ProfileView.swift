@@ -73,13 +73,25 @@ struct ProfileView: View {
 
             Section {
                 if model.me?.payouts.ready == true {
-                    Label("Payout account linked", systemImage: "checkmark.seal.fill").foregroundStyle(Theme.lime)
-                    if !model.isDemo { Button("Manage payouts on the website") { Task { await model.openOnWeb("payouts") } } }
+                    Label("Ready to charge entry fees", systemImage: "checkmark.seal.fill").foregroundStyle(Theme.lime)
+                    if !model.isDemo { Button("Payment settings on the website") { Task { await model.openOnWeb("payouts") } } }
                 } else {
-                    Button("Set up payouts on the website") { Task { await model.setUpPayouts() } }
+                    Button("Choose how players pay you") { Task { await model.setUpPayouts() } }
                 }
             } header: { Text("Getting paid (organizers)") } footer: {
-                Text("Entry fees for your events are paid on the PickleHeat website and go straight to your payout account.")
+                Text("Take cards through your own Stripe account, or have players pay you directly. You set this up on the PickleHeat website.")
+            }
+
+            if let blocked = model.me?.blocked, !blocked.isEmpty {
+                Section("Blocked players") {
+                    ForEach(blocked) { b in
+                        HStack {
+                            Text(b.name)
+                            Spacer()
+                            Button("Unblock") { Task { await model.run { try await model.api.unblock(b.id) }; await model.refreshMe() } }
+                        }
+                    }
+                }
             }
 
             Section {

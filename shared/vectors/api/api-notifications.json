@@ -1,10 +1,10 @@
 {
  "notifications": [
   {
-   "id": "id00292",
+   "id": "id00298",
    "userId": "u-demo",
    "read": false,
-   "createdAt": "2026-11-07T15:04:51.000Z",
+   "createdAt": "2026-11-07T15:04:57.000Z",
    "kind": "welcome",
    "title": "Welcome to PickleHeat",
    "body": "Connect DUPR, check your Round 4 heat chat, and confirm the score your opponent reported.",

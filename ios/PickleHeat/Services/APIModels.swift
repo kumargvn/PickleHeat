@@ -48,6 +48,7 @@ struct Me: Codable, Hashable {
     var dupr: DuprStatus
     var form: FormSummary?
     var payouts: PayoutStatus
+    var blocked: [BlockedPlayer]?
     var unread: UnreadCounts
 }
 
@@ -445,6 +446,7 @@ struct PlayGroup: Codable, Hashable, Identifiable {
     var number: Int
     var playerIds: [String]
     var chatId: String
+    var play: PlayTime?
 }
 
 struct GroupView: Codable, Hashable, Identifiable {
@@ -473,6 +475,7 @@ struct RoundView: Codable, Hashable {
     var subs: [SubRequest]
     var tags: [String: [String]]
     var players: Players
+    var times: HeatTimes?
 
     var myGroup: GroupView? { groups.first { $0.group.id == myGroupId } }
 }
@@ -502,6 +505,7 @@ struct LiveItem: Codable, Hashable, Identifiable {
     var roundNumber: Int?
     var groupNumber: Int?
     var chatId: String?
+    var play: PlayTime?
     var match: EventMatch
     var needsMyConfirmation: Bool
     var id: String { match.id }
@@ -603,6 +607,7 @@ struct ChatsPayload: Codable, Hashable {
 
 struct MessagesPayload: Codable, Hashable {
     var chat: Chat
+    var canModerate: Bool?
     var messages: [ChatMessage]
     var players: Players
 }
@@ -656,6 +661,7 @@ struct EventDraft: Encodable {
     var memberFeeCents: Int?
     var requireDuprVerified: Bool
     var submitToDupr: Bool
+    var listed: Bool
 }
 
 enum ISO {

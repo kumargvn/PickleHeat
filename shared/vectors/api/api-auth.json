@@ -1,9 +1,10 @@
 {
- "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1LWRlbW8iLCJwdXJwb3NlIjoic2Vzc2lvbiIsImlhdCI6MTc5NDA2Mzg5MiwiZXhwIjoxNzk5MjQ3ODkyfQ.QTdt7TFbPQusQWL_mpvA1YYZf_bPXr0HNlipt2OLuC4",
+ "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1LWRlbW8iLCJwdXJwb3NlIjoic2Vzc2lvbiIsImlhdCI6MTc5NDA2Mzg5OCwiZXhwIjoxNzk5MjQ3ODk4fQ.0sLMCS2yGa3xOWG95992yNXH-QSI0Z5kPZGclk7glVM",
  "user": {
   "id": "u-demo",
   "email": "demo@example.com",
   "emailVerified": false,
+  "emailUpdates": true,
   "hasPassword": false,
   "name": "Jordan Reyes",
   "gender": "m",
@@ -29,6 +30,7 @@
   "linked": false,
   "ready": false
  },
+ "blocked": [],
  "unread": {
   "notifications": 9,
   "chats": 4

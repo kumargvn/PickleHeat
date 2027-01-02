@@ -36,6 +36,8 @@ export interface User extends Doc {
   googleSub?: string | null;
   /** True once the player has proved they own the email (confirmation link, password reset, Apple or Google). */
   emailVerified?: boolean;
+  /** False once the player turns off emails about their games. */
+  emailUpdates?: boolean;
   /** Sessions issued before this time (epoch seconds) are no longer accepted. Set when the password is reset. */
   sessionsValidFrom?: number;
   email: string | null;
@@ -163,6 +165,10 @@ export interface PickleHeatEvent extends Doc {
   duprClubId?: string | null;
   duprClubName?: string | null;
   status: EventStatus;
+  /** On the public league page that anyone can browse without an account. */
+  listed?: boolean;
+  /** The season before this one. Its players hear when registration opens. */
+  previousId?: string | null;
   /** Flex ladder: current order of players, best first. */
   ladder: string[];
   createdAt: string;
@@ -221,6 +227,58 @@ export interface PlayGroup extends Doc {
   number: number;
   playerIds: string[];
   chatId: string;
+  /** When and where the heat plays, on a local clock: YYYY-MM-DDTHH:MM. */
+  play?: { at: string; place: string; by: string } | null;
+}
+
+/** id = groupId:userId. When a player can play their heat. */
+export interface Availability extends Doc {
+  groupId: string;
+  userId: string;
+  slots: string[];
+}
+
+/** Open play: a one-off game with spots to fill. */
+export interface Game extends Doc {
+  hostId: string;
+  playerIds: string[];
+  /** YYYY-MM-DDTHH:MM on a local clock. */
+  at: string;
+  place: string;
+  city: string;
+  state: string;
+  format: "doubles" | "mixed" | "singles";
+  spots: number;
+  minRating: number | null;
+  maxRating: number | null;
+  note: string;
+  chatId: string;
+  status: "open" | "cancelled";
+  createdAt: string;
+}
+
+/** id = userId:blockedId */
+export interface Block extends Doc {
+  userId: string;
+  blockedId: string;
+  createdAt: string;
+}
+
+/** id = messageId:reporterId. Keeps a copy of the words, in case the message is removed. */
+export interface Report extends Doc {
+  messageId: string;
+  chatId: string;
+  reporterId: string;
+  aboutId: string;
+  text: string;
+  reason: "abuse" | "spam" | "other";
+  note: string;
+  createdAt: string;
+}
+
+/** id = what the reminder was for. Keeps each one to a single send. */
+export interface Reminder extends Doc {
+  sentAt: string;
 }
 
 export interface SubRequest extends Doc {
@@ -308,6 +366,10 @@ export interface Payment extends Doc {
   applicationFeeCents: number;
   currency: string;
   provider: string;
+  /** PickleHeat's own Stripe account (and test or live) that took the payment. */
+  platform?: string;
+  /** The organizer's Stripe account the payment was made to. */
+  accountId?: string;
   providerRef: string;
   status: PaymentStatus;
   createdAt: string;
@@ -317,10 +379,25 @@ export interface Payment extends Doc {
 export interface PayoutAccount extends Doc {
   userId: string;
   provider: string;
+  /** PickleHeat's own Stripe account (and test or live) this link belongs to. */
+  platform?: string;
+  /** Links made under other Stripe accounts, by platform, for switching back. */
+  others?: Record<string, string>;
   providerAccountId: string;
   chargesEnabled: boolean;
   payoutsEnabled: boolean;
   detailsSubmitted: boolean;
+}
+
+/** id = userId. How an organizer takes entry fees. */
+export interface PaymentSettings extends Doc {
+  card: boolean;
+  direct: boolean;
+  /** Shown to players who owe a fee: "Venmo @sam-lee", "Cash at the court". */
+  directNote: string;
+  refundPolicy: string;
+  /** Card refunds return the fee minus what Stripe kept. */
+  keepCardFee: boolean;
 }
 
 export type ChatKind = "event" | "group" | "club" | "direct";
@@ -523,12 +600,18 @@ export type PaymentEvent =
 
 export interface PaymentProvider {
   readonly name: string;
+  /** Identifies PickleHeat's own payment account, for example "acct_123:test". */
+  readonly account: string;
+  /** False while payments are switched off: free events work, paid ones can't open. */
+  readonly enabled: boolean;
   createAccount(user: User): Promise<string>;
   onboardingLink(accountId: string, returnUrl: string, refreshUrl: string): Promise<string>;
   accountStatus(accountId: string): Promise<Pick<PayoutAccount, "chargesEnabled" | "payoutsEnabled" | "detailsSubmitted">>;
   dashboardLink(accountId: string): Promise<string>;
   createCheckout(req: CheckoutRequest): Promise<{ id: string; url: string }>;
-  refund(providerRef: string): Promise<void>;
+  refund(providerRef: string, accountId?: string, amountCents?: number): Promise<void>;
+  /** Asks whether a checkout was paid, in case its webhook is late or lost. */
+  checkoutPaid(providerRef: string, accountId?: string): Promise<boolean>;
   parseWebhook(rawBody: string, signatureHeader: string | null): Promise<PaymentEvent | null>;
 }
 
@@ -569,6 +652,10 @@ export interface AppConfig {
   jwtSecret: string;
   appScheme: string;
   webAppUrl: string;
+    /** Where reported messages go. */
+    supportEmail: string;
   platformFeeBps: number;
+  /** Added to the percentage on each paid entry, in cents. */
+  platformFeeFixedCents: number;
   allowDevAuth: boolean;
 }

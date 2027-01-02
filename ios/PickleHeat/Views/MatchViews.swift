@@ -11,6 +11,7 @@ extension View {
         navigationDestination(for: EventRoute.self) { EventDetailView(eventID: $0.id) }
             .navigationDestination(for: ClubRoute.self) { ClubDetailView(clubID: $0.id) }
             .navigationDestination(for: ChatRoute.self) { ChatView(chatID: $0.id) }
+            .navigationDestination(for: GameRoute.self) { GameDetailView(gameID: $0.id) }
     }
 }
 

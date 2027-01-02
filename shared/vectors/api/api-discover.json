@@ -2,7 +2,7 @@
  "events": [
   {
    "event": {
-    "id": "id00267",
+    "id": "id00273",
     "organizerId": "u-hale",
     "clubId": null,
     "kind": "tournament",
@@ -32,8 +32,10 @@
     "duprClubId": null,
     "duprClubName": null,
     "status": "open",
+    "listed": true,
+    "previousId": null,
     "ladder": [],
-    "createdAt": "2026-11-07T15:04:27.000Z"
+    "createdAt": "2026-11-07T15:04:33.000Z"
    },
    "clubName": null,
    "entryCount": 6,
@@ -74,6 +76,8 @@
     "duprClubId": null,
     "duprClubName": null,
     "status": "open",
+    "listed": true,
+    "previousId": null,
     "ladder": [],
     "createdAt": "2026-11-07T15:04:13.000Z"
    },
@@ -86,7 +90,7 @@
   },
   {
    "event": {
-    "id": "id00275",
+    "id": "id00281",
     "organizerId": "u-ana",
     "clubId": "id00001",
     "kind": "tournament",
@@ -116,8 +120,10 @@
     "duprClubId": null,
     "duprClubName": null,
     "status": "open",
+    "listed": true,
+    "previousId": null,
     "ladder": [],
-    "createdAt": "2026-11-07T15:04:35.000Z"
+    "createdAt": "2026-11-07T15:04:41.000Z"
    },
    "clubName": "Sample Pickleball Club",
    "entryCount": 3,
